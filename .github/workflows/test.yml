@@ -30,11 +30,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Run Vitest directly so `--shard` is parsed as an option
       - run: pnpm -s exec vitest run --coverage --shard ${{ matrix.shard }}/4 --pool forks
-      - name: Upload coverage reports to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage/lcov.info
-          flags: vitest-shard-${{ matrix.shard }}
-          name: vitest-shard-${{ matrix.shard }}
-          fail_ci_if_error: true
+      # Codecov upload is omitted in this fork: there is no CODECOV_TOKEN,
+      # and fail_ci_if_error caused the otherwise green test shards to fail.

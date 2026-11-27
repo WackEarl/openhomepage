@@ -19,6 +19,7 @@ jobs:
       packages: write
     steps:
       - name: Set fork image packages visibility to public
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OWNER: ${{ github.repository_owner }}

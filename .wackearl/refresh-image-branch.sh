@@ -24,6 +24,7 @@ PRESERVE_PATHS=(
   README.md
   CONTRIBUTING.md
   AGENTS.md
+  .github/workflows/test.yml
 )
 
 if [[ -n "$(git status --porcelain)" ]]; then
@@ -94,7 +95,7 @@ done
 
 if [[ -n "$(git status --porcelain)" ]]; then
   git add "${PRESERVE_PATHS[@]}" 2>/dev/null || true
-  git add -A -- .wackearl .github/workflows/docker-publish-fork.yml .github/workflows/ghcr-make-public.yml README.md CONTRIBUTING.md AGENTS.md
+  git add -A -- .wackearl .github/workflows/docker-publish-fork.yml .github/workflows/ghcr-make-public.yml .github/workflows/test.yml README.md CONTRIBUTING.md AGENTS.md
   git commit -m "Chore: restore openhomepage fork docs and image publish helpers"
 fi
 

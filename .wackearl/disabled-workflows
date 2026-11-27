@@ -1,0 +1,16 @@
+# Workflows disabled in this fork with `gh workflow disable`.
+# They either need upstream secrets, are locked to gethomepage/homepage,
+# or would auto-close issues/PRs in a way that does not fit this fork.
+# Re-apply after a refresh if GitHub re-enables any of them:
+#   while read -r name; do
+#     [[ "$name" == \#* || -z "$name" ]] && continue
+#     gh workflow disable "$name"
+#   done < .wackearl/disabled-workflows
+Crowdin Action
+Docker CI
+Docs
+Issue Triage
+Make GHCR package public
+PR Quality
+Release Drafter
+Repository Maintenance
