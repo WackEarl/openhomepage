@@ -1,7 +1,9 @@
-# Feature branches merged into wackearl/image for ghcr.io/wackearl/homepage:v2-beszel
+# Feature branches merged into main (and the compatibility branch
+# wackearl/image) for ghcr.io/wackearl/openhomepage and the legacy
+# tag ghcr.io/wackearl/homepage:v2-beszel.
 # One branch name per line. Comments start with #.
 # Refresh locally with: .wackearl/refresh-image-branch.sh
-# Then: git push wackearl wackearl/image
+# Then: git push wackearl main wackearl/image dev
 feat/beszel-user-auth
 fix/kopia-csrf
 feat/bookstack-widget

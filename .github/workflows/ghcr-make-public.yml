@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - wackearl/image
     paths:
       - .github/workflows/ghcr-make-public.yml
@@ -17,14 +18,16 @@ jobs:
     permissions:
       packages: write
     steps:
-      - name: Set ghcr.io/wackearl/homepage visibility to public
+      - name: Set fork image packages visibility to public
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
-          gh api --method PUT \
-            -H "Accept: application/vnd.github+json" \
-            "/users/${OWNER}/packages/container/homepage/visibility" \
-            -f visibility=public
-          echo "Package visibility update requested."
+          for pkg in openhomepage homepage; do
+            gh api --method PUT \
+              -H "Accept: application/vnd.github+json" \
+              "/users/${OWNER}/packages/container/${pkg}/visibility" \
+              -f visibility=public
+            echo "Requested public visibility for ghcr.io/${OWNER}/${pkg}"
+          done
