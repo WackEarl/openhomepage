@@ -4,3 +4,4 @@
 # Then: git push wackearl wackearl/image
 feat/beszel-user-auth
 fix/kopia-csrf
+feat/bookstack-widget
