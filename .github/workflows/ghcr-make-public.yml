@@ -1,0 +1,30 @@
+name: Make GHCR package public
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - wackearl/image
+    paths:
+      - .github/workflows/ghcr-make-public.yml
+
+permissions: {}
+
+jobs:
+  make-public:
+    name: Set package visibility to public
+    runs-on: ubuntu-22.04
+    permissions:
+      packages: write
+    steps:
+      - name: Set ghcr.io/wackearl/homepage visibility to public
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          gh api --method PUT \
+            -H "Accept: application/vnd.github+json" \
+            "/users/${OWNER}/packages/container/homepage/visibility" \
+            -f visibility=public
+          echo "Package visibility update requested."
