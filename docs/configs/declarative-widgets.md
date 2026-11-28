@@ -72,6 +72,31 @@ the request target. `{url}` cannot be used in templates.
 | `basic`  | `Authorization: Basic base64(user:password)` | `username: "{username}"`, `password: "{password}"` |
 | `bearer` | `Authorization: Bearer <token>`              | `token: "{key}"`                                   |
 | `header` | `<name>: <value>`                            | `name` and `value` are required                    |
+| `login`  | `<header>: <value>` with a fetched token     | see below                                          |
+
+#### Token login
+
+For APIs that hand out a token after a login request (for example PocketBase):
+
+```yaml
+auth:
+  type: login
+  request: # sent to the service url like any other request, POST by default
+    path: /api/collections/_superusers/auth-with-password
+    body: { identity: "{username}", password: "{password}" }
+  token: $.token # where the token is in the login response (default $.token)
+  header: Authorization # default Authorization
+  value: "Bearer {token}" # default "Bearer {token}", {token} is the fetched token
+  ttl: 3600 # optional, seconds to keep the token (default 3600)
+  retryStatus: [401, 403] # optional, statuses that mean "token rejected" (default [401, 403])
+  retryIfEmpty: { source: systems, path: $.items } # optional, an empty list there also means "token rejected"
+```
+
+- The login happens on the server. The token is cached in memory per widget type, service url and credentials, and
+  is never sent to the browser.
+- When a request answers with one of `retryStatus` (or `retryIfEmpty` finds an empty list), Homepage logs in again
+  **once** and repeats the requests. If that fails too, the error is shown.
+- A failed login shows `Login failed with HTTP <status>`; the login response itself is not passed on.
 
 ### Requests
 
@@ -103,7 +128,13 @@ Missing values are shown as `-`.
 - Definitions are trusted configuration like `services.yaml`. Review definitions from other people before using
   them: they decide which paths of your service are called with your credentials.
 
-## Example: BookStack
+## Examples
 
-[`bookstack.yaml`](../widgets/declarative/bookstack.yaml)
-reproduces the built-in BookStack widget.
+| File                                                              | Reproduces                                                  | Options                                     |
+| ----------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------- |
+| [`bookstack.yaml`](../widgets/declarative/bookstack.yaml)         | the built-in BookStack widget                               | `url`, `tokenId`, `tokenSecret`             |
+| [`beszel.yaml`](../widgets/declarative/beszel.yaml)               | the built-in Beszel widget, overview (systems, up)          | `url`, `username`, `password`               |
+| [`beszel-system.yaml`](../widgets/declarative/beszel-system.yaml) | the built-in Beszel widget for one system, selected by name | `url`, `username`, `password`, `systemName` |
+
+While a built-in widget with the same type exists, the built-in one is used. To try an example side by side, rename
+the file and its `id` (for example `beszel-overview.yaml` with `id: beszel-overview`).
