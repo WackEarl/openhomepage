@@ -7,6 +7,8 @@ Information widgets are widgets that provide information about your system or en
 
 Info widgets are defined in the widgets.yaml
 
+Not to be confused with the `widgets/` folder next to it, which holds [declarative service widget definitions](declarative-widgets.md).
+
 Each widget has its own configuration options, which are detailed in the widget's documentation.
 
 ## Layout
