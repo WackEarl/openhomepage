@@ -1,6 +1,7 @@
 import buildAuthHeaders from "./auth";
 import { DefinitionError, loadDefinition, publicSpec } from "./definition";
 import { evaluateJsonPath, parseJsonPath } from "./jsonpath";
+import { LoginError, getToken, invalidateToken, loginHeaders, needsRelogin } from "./login";
 import { TemplateError, fillBody, fillHeaderValue, fillPath, fillTemplate } from "./template";
 
 import getServiceWidget from "utils/config/service-helpers";
@@ -51,7 +52,9 @@ function parseJson(data) {
   return JSON.parse(text);
 }
 
-async function runRequest(name, request, base, headers, options) {
+// Sends one request and returns { status, json, url }. HTTP errors are returned, not thrown, so the
+// caller can decide about a re-login first.
+async function sendRequest(name, request, base, headers, options) {
   const url = buildRequestUrl(base, request, options);
   const params = { method: request.method, headers: { Accept: "application/json", ...headers }, maxRedirects: 0 };
   if (request.body !== undefined) {
@@ -72,11 +75,11 @@ async function runRequest(name, request, base, headers, options) {
 
   if (status < 200 || status >= 300) {
     logger.debug("Request %s for %s returned HTTP %d", name, url.origin, status);
-    throw new RequestError(`Request "${name}" returned HTTP ${status}`, status, url);
+    return { status, json: null, url };
   }
 
   try {
-    return parseJson(data);
+    return { status, json: parseJson(data), url };
   } catch {
     throw new RequestError(`Request "${name}" did not return JSON`, 502, url);
   }
@@ -90,10 +93,32 @@ export async function evaluateDefinition(definition, options) {
   Object.assign(headers, buildAuthHeaders(definition.auth, options));
 
   const entries = Object.entries(definition.requests);
-  const responses = await Promise.all(
-    entries.map(([name, request]) => runRequest(name, request, base, headers, options)),
-  );
-  const bySource = Object.fromEntries(entries.map(([name], i) => [name, responses[i]]));
+  const runAll = (extraHeaders) =>
+    Promise.all(
+      entries.map(([name, request]) => sendRequest(name, request, base, { ...headers, ...extraHeaders }, options)),
+    );
+
+  let responses;
+  if (definition.auth.type === "login") {
+    const sendLogin = (name, request) => sendRequest(name, request, base, headers, options);
+    let { key, token } = await getToken(definition, base, options, sendLogin);
+    responses = await runAll(loginHeaders(definition, options, token));
+
+    if (responses.some((response, i) => needsRelogin(definition, entries[i][0], response))) {
+      logger.debug("Declarative widget %s: token rejected, logging in again", definition.id);
+      invalidateToken(key);
+      ({ key, token } = await getToken(definition, base, options, sendLogin));
+      responses = await runAll(loginHeaders(definition, options, token));
+    }
+  } else {
+    responses = await runAll({});
+  }
+
+  entries.forEach(([name], i) => {
+    const { status, url } = responses[i];
+    if (status < 200 || status >= 300) throw new RequestError(`Request "${name}" returned HTTP ${status}`, status, url);
+  });
+  const bySource = Object.fromEntries(entries.map(([name], i) => [name, responses[i].json]));
 
   const values = Object.fromEntries(
     Object.entries(definition.fields).map(([id, field]) => [
@@ -118,6 +143,9 @@ export default async function declarativeProxyHandler(req, res) {
   } catch (error) {
     if (error instanceof RequestError) {
       return res.status(error.status).json({ error: { message: error.message, url: sanitizeErrorURL(error.url) } });
+    }
+    if (error instanceof LoginError) {
+      return res.status(error.status).json({ error: { message: error.message, url: sanitizeErrorURL(widget.url) } });
     }
     if (error instanceof DefinitionError || error instanceof TemplateError) {
       logger.error("Declarative widget %s: %s", widget.type, error.message);

@@ -43,7 +43,16 @@ const TOP_LEVEL_KEYS = [
   "defaultFields",
   "refreshInterval",
 ];
-const AUTH_KEYS = { none: [], basic: ["username", "password"], bearer: ["token"], header: ["name", "value"] };
+const AUTH_KEYS = {
+  none: [],
+  basic: ["username", "password"],
+  bearer: ["token"],
+  header: ["name", "value"],
+  login: ["request", "token", "header", "value", "ttl", "retryStatus", "retryIfEmpty"],
+};
+const LOGIN_STRING_KEYS = ["header", "value"];
+export const DEFAULT_LOGIN_TTL = 3600;
+export const DEFAULT_RETRY_STATUS = [401, 403];
 const REQUEST_KEYS = ["path", "method", "query", "body"];
 const FIELD_KEYS = ["label", "source", "path", ...FORMAT_KEYS];
 
@@ -98,6 +107,7 @@ function validateAuth(auth) {
   const type = auth.type ?? "none";
   if (!AUTH_TYPES.includes(type)) fail(`auth.type must be one of ${AUTH_TYPES.join(", ")}`);
   checkKeys(auth, ["type", ...AUTH_KEYS[type]], "auth");
+  if (type === "login") return validateLogin(auth);
   if (type === "header") {
     checkString(auth.name, "auth.name");
     if (!HEADER_NAME_PATTERN.test(auth.name)) fail("auth.name is not a valid header name");
@@ -119,6 +129,61 @@ function validateHeaders(headers) {
   return headers;
 }
 
+function validateRequest(request, where, defaultMethod = "GET") {
+  if (!isPlainObject(request)) fail(`${where} must be an object`);
+  checkKeys(request, REQUEST_KEYS, where);
+  validatePath(request.path, `${where}.path`);
+  const method = (request.method ?? defaultMethod).toUpperCase();
+  if (!METHODS.includes(method)) fail(`${where}.method must be GET or POST`);
+  if (request.query !== undefined) {
+    if (!isPlainObject(request.query)) fail(`${where}.query must be an object`);
+    Object.entries(request.query).forEach(([key, value]) => {
+      if (!["string", "number", "boolean"].includes(typeof value)) {
+        fail(`${where}.query.${key} must be a string, number or boolean`);
+      }
+    });
+  }
+  if (request.body !== undefined && method !== "POST") fail(`${where}.body needs method POST`);
+  return { ...request, method };
+}
+
+function validateLogin(auth) {
+  if (auth.request === undefined) fail("auth.request is required for login");
+  const request = validateRequest(auth.request, "auth.request", "POST");
+  const token = auth.token ?? "$.token";
+  try {
+    parseJsonPath(token);
+  } catch (error) {
+    fail(`auth.token: ${error.message}`);
+  }
+  LOGIN_STRING_KEYS.forEach((key) => {
+    if (auth[key] !== undefined) checkString(auth[key], `auth.${key}`);
+  });
+  const header = auth.header ?? "Authorization";
+  if (!HEADER_NAME_PATTERN.test(header)) fail("auth.header is not a valid header name");
+  const value = auth.value ?? "Bearer {token}";
+  if (!templateOptions(value).includes("token")) fail('auth.value must contain "{token}"');
+  const ttl = auth.ttl ?? DEFAULT_LOGIN_TTL;
+  if (!Number.isInteger(ttl) || ttl < 1) fail("auth.ttl must be a positive number of seconds");
+  const retryStatus = auth.retryStatus ?? DEFAULT_RETRY_STATUS;
+  if (!Array.isArray(retryStatus) || retryStatus.some((s) => !Number.isInteger(s) || s < 400 || s > 499)) {
+    fail("auth.retryStatus must be a list of 4xx status codes");
+  }
+  let retryIfEmpty;
+  if (auth.retryIfEmpty !== undefined) {
+    if (!isPlainObject(auth.retryIfEmpty)) fail("auth.retryIfEmpty must be an object with source and path");
+    checkKeys(auth.retryIfEmpty, ["source", "path"], "auth.retryIfEmpty");
+    checkString(auth.retryIfEmpty.source, "auth.retryIfEmpty.source");
+    try {
+      parseJsonPath(auth.retryIfEmpty.path);
+    } catch (error) {
+      fail(`auth.retryIfEmpty.path: ${error.message}`);
+    }
+    retryIfEmpty = { source: auth.retryIfEmpty.source, path: auth.retryIfEmpty.path };
+  }
+  return { type: "login", request, token, header, value, ttl, retryStatus, retryIfEmpty };
+}
+
 function validateRequests(requests) {
   if (!isPlainObject(requests) || Object.keys(requests).length === 0) fail("requests must define at least one request");
   if (Object.keys(requests).length > MAX_REQUESTS) fail(`requests must not define more than ${MAX_REQUESTS} requests`);
@@ -126,21 +191,7 @@ function validateRequests(requests) {
   return Object.fromEntries(
     Object.entries(requests).map(([name, request]) => {
       if (!NAME_PATTERN.test(name)) fail(`request name "${name}" is invalid`);
-      if (!isPlainObject(request)) fail(`requests.${name} must be an object`);
-      checkKeys(request, REQUEST_KEYS, `requests.${name}`);
-      validatePath(request.path, `requests.${name}.path`);
-      const method = (request.method ?? "GET").toUpperCase();
-      if (!METHODS.includes(method)) fail(`requests.${name}.method must be GET or POST`);
-      if (request.query !== undefined) {
-        if (!isPlainObject(request.query)) fail(`requests.${name}.query must be an object`);
-        Object.entries(request.query).forEach(([key, value]) => {
-          if (!["string", "number", "boolean"].includes(typeof value)) {
-            fail(`requests.${name}.query.${key} must be a string, number or boolean`);
-          }
-        });
-      }
-      if (request.body !== undefined && method !== "POST") fail(`requests.${name}.body needs method POST`);
-      return [name, { ...request, method }];
+      return [name, validateRequest(request, `requests.${name}`)];
     }),
   );
 }
@@ -178,6 +229,9 @@ export function validateDefinition(raw, type) {
   const headers = validateHeaders(raw.headers);
   const requests = validateRequests(raw.requests);
   const fields = validateFields(raw.fields, Object.keys(requests));
+  if (auth.retryIfEmpty && !requests[auth.retryIfEmpty.source]) {
+    fail("auth.retryIfEmpty.source must name one of the requests");
+  }
 
   const defaultFields = raw.defaultFields ?? Object.keys(fields).slice(0, 4);
   if (!Array.isArray(defaultFields) || defaultFields.some((id) => !fields[id])) {
@@ -192,7 +246,9 @@ export function validateDefinition(raw, type) {
   // A definition may only template widget options, never the target URL itself.
   const templates = [
     ...Object.values(headers),
-    ...AUTH_KEYS[auth.type].map((key) => auth[key]).filter(Boolean),
+    ...(auth.type === "login"
+      ? [auth.value, auth.request.path, ...Object.values(auth.request.query ?? {})]
+      : AUTH_KEYS[auth.type].map((key) => auth[key]).filter(Boolean)),
     ...Object.values(requests).flatMap((request) => [request.path, ...Object.values(request.query ?? {})]),
   ];
   if (templates.some((template) => templateOptions(template).includes("url"))) {

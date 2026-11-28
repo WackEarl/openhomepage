@@ -16,6 +16,7 @@ vi.mock("./definition", async (importOriginal) => ({ ...(await importOriginal())
 
 import { DefinitionError, validateDefinition } from "./definition";
 import declarativeProxyHandler, { buildRequestUrl, parseBaseUrl } from "./handler";
+import { clearTokenCache } from "./login";
 
 const SECRET = "very-secret-value";
 
@@ -177,5 +178,102 @@ describe("utils/declarative/handler", () => {
     expect(() => buildRequestUrl(parseBaseUrl("http://svc.example"), { path: "//evil.example/x" }, {})).toThrow(
       "must not change the host",
     );
+  });
+
+  describe("login auth", () => {
+    const TOKEN = "session-token-123";
+    const loginDefinition = validateDefinition(
+      {
+        schemaVersion: 1,
+        id: "demo",
+        auth: {
+          type: "login",
+          request: { path: "/api/login", body: { identity: "{username}", password: "{password}" } },
+        },
+        requests: { stats: { path: "/api/stats" } },
+        fields: { total: { path: "$.total" } },
+      },
+      "demo",
+    );
+    let tokens;
+    let rejected;
+
+    beforeEach(() => {
+      clearTokenCache();
+      tokens = [TOKEN, "second-token"];
+      rejected = new Set();
+      loadDefinition.mockReturnValue(loginDefinition);
+      getServiceWidget.mockResolvedValue({ type: "demo", url: "https://svc.example", username: "u", password: SECRET });
+      httpProxy.mockImplementation(async (url, params) => {
+        if (url.endsWith("/api/login")) return json({ token: tokens.shift() });
+        const token = params.headers.Authorization?.replace("Bearer ", "");
+        if (rejected.has(token)) return [401, "application/json", Buffer.from("{}")];
+        return json({ total: 7 });
+      });
+    });
+
+    const loginCalls = () => httpProxy.mock.calls.filter(([url]) => url.endsWith("/api/login"));
+
+    it("logs in server-side, uses the token as header and never returns it", async () => {
+      const res = createMockRes();
+      await declarativeProxyHandler(request(), res);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.values).toEqual({ total: 7 });
+      expect(JSON.stringify(res.body)).not.toContain(TOKEN);
+      expect(JSON.stringify(res.body)).not.toContain(SECRET);
+
+      const [, loginParams] = loginCalls()[0];
+      expect(loginParams.method).toBe("POST");
+      expect(loginParams.maxRedirects).toBe(0);
+      expect(JSON.parse(loginParams.body)).toEqual({ identity: "u", password: SECRET });
+      const [, statsParams] = httpProxy.mock.calls.find(([url]) => url.endsWith("/api/stats"));
+      expect(statsParams.headers.Authorization).toBe(`Bearer ${TOKEN}`);
+    });
+
+    it("reuses the cached token on the next refresh", async () => {
+      await declarativeProxyHandler(request(), createMockRes());
+      await declarativeProxyHandler(request(), createMockRes());
+
+      expect(loginCalls()).toHaveLength(1);
+    });
+
+    it("logs in again once when the token is rejected", async () => {
+      await declarativeProxyHandler(request(), createMockRes());
+      rejected.add(TOKEN);
+
+      const res = createMockRes();
+      await declarativeProxyHandler(request(), res);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.values).toEqual({ total: 7 });
+      expect(loginCalls()).toHaveLength(2);
+    });
+
+    it("gives up after one re-login", async () => {
+      rejected.add(TOKEN);
+      rejected.add("second-token");
+
+      const res = createMockRes();
+      await declarativeProxyHandler(request(), res);
+
+      expect(res.statusCode).toBe(401);
+      expect(loginCalls()).toHaveLength(2);
+      expect(httpProxy.mock.calls.filter(([url]) => url.endsWith("/api/stats"))).toHaveLength(2);
+    });
+
+    it("reports failed logins without the response body", async () => {
+      httpProxy.mockImplementation(async () => [400, "application/json", Buffer.from(`{"echo":"${SECRET}"}`)]);
+
+      const res = createMockRes();
+      await declarativeProxyHandler(request(), res);
+
+      expect(res.statusCode).toBe(400);
+      expect(res.body.error).toEqual({
+        message: "Login failed with HTTP 400",
+        url: "svc.example (see logs for details)",
+      });
+      expect(JSON.stringify(res.body)).not.toContain(SECRET);
+    });
   });
 });
