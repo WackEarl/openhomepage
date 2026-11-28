@@ -1,0 +1,26 @@
+# Declarative Beszel overview (number of systems and systems that are up), equivalent to the
+# built-in "beszel" widget without systemId. Copy to config/widgets/<type>.yaml and use the same
+# name as "id" and as the widget "type". The built-in widget wins while it exists, so pick another
+# name (for example "beszel-overview") to run both side by side.
+#
+# services.yaml options: url, username (email), password.
+# Logs in as a PocketBase superuser (Beszel >= 0.9.0). For a regular Beszel user use
+# /api/collections/users/auth-with-password, for Beszel < 0.9.0 /api/admins/auth-with-password.
+schemaVersion: 1
+id: beszel
+auth:
+  type: login
+  request:
+    path: /api/collections/_superusers/auth-with-password
+    body: { identity: "{username}", password: "{password}" }
+  token: $.token
+  value: "Bearer {token}"
+  # PocketBase answers an expired token with an empty list instead of 401, so also log in again then.
+  retryStatus: [400, 401, 403]
+  retryIfEmpty: { source: systems, path: $.items }
+requests:
+  systems: { path: /api/collections/systems/records, query: { page: 1, perPage: 1 } }
+  up: { path: /api/collections/systems/records, query: { page: 1, perPage: 1, filter: "status='up'" } }
+fields:
+  systems: { label: beszel.systems, source: systems, path: $.totalItems, format: number }
+  up: { label: beszel.up, source: up, path: $.totalItems, format: number }
