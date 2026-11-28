@@ -274,6 +274,24 @@ You can also add an icon to a category under the `layout` setting similar to the
   ...
 ```
 
+### Custom Data Attributes and CSS Classes
+
+You can attach extra `data-*` attributes and CSS classes to a group from its `layout` entry in `settings.yaml`. These are useful for [custom CSS](custom-css-js.md).
+
+```yaml
+layout:
+  Media:
+    style: row
+    columns: 4
+    data:
+      environment: production
+    class: bordered
+```
+
+The built-in `data-group` attribute always uses the group's name and cannot be overridden by a `group` key under `data:`.
+
+Service-level `data` and `class` are set on the service itself in `services.yaml`. See [Custom CSS & JS](custom-css-js.md).
+
 ### Icon Style
 
 The default style for icons (e.g. `icon: mdi-XXXX`) is a gradient, or you can specify that prefixed icons match your theme with a 'flat' style using the setting below.
