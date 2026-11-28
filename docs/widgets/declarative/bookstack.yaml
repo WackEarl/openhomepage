@@ -1,0 +1,20 @@
+# Declarative BookStack widget, equivalent to the built-in "bookstack" widget.
+# Copy to config/widgets/<type>.yaml. The file name (without .yaml) must match "id" and the
+# widget "type" in services.yaml. While a code widget with the same type exists, the code widget
+# wins, so rename "id" and the file (for example to "bookstack-yaml") to try this one side by side.
+schemaVersion: 1
+id: bookstack
+auth:
+  type: header
+  name: Authorization
+  value: "Token {tokenId}:{tokenSecret}"
+requests:
+  shelves: { path: /api/shelves, query: { count: 1 } }
+  books: { path: /api/books, query: { count: 1 } }
+  chapters: { path: /api/chapters, query: { count: 1 } }
+  pages: { path: /api/pages, query: { count: 1 } }
+fields:
+  shelves: { label: bookstack.shelves, source: shelves, path: $.total, format: number }
+  books: { label: bookstack.books, source: books, path: $.total, format: number }
+  chapters: { label: bookstack.chapters, source: chapters, path: $.total, format: number }
+  pages: { label: bookstack.pages, source: pages, path: $.total, format: number }
