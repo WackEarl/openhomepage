@@ -8,6 +8,7 @@ import getDockerArguments from "utils/config/docker";
 import { getKubeConfig } from "utils/config/kubernetes";
 import * as shvl from "utils/config/shvl";
 import { loadYaml } from "utils/config/yaml";
+import { hasDefinition } from "utils/declarative/definition";
 import kubernetes from "utils/kubernetes/export";
 import createLogger from "utils/logger";
 import { parseVersionForUrl } from "utils/proxy/api-helpers";
@@ -790,6 +791,8 @@ export function cleanServiceGroups(groups) {
             widget.interval = interval;
           }
         }
+        // a declarative definition exists in CONF_DIR/widgets/<type>.yaml (code widgets still win)
+        if (hasDefinition(type)) widget.declarative = true;
         return widget;
       });
       return cleanedService;

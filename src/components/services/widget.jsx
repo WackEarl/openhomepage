@@ -1,12 +1,13 @@
 import ErrorBoundary from "components/errorboundry";
 import { useTranslation } from "next-i18next/pages";
+import DeclarativeWidget from "widgets/_declarative/component";
 
 import components from "widgets/components";
 
 export default function Widget({ widget, service }) {
   const { t } = useTranslation("common");
 
-  const ServiceWidget = components[widget.type];
+  const ServiceWidget = components[widget.type] ?? (widget.declarative ? DeclarativeWidget : undefined);
 
   const fullService = { ...service, widget };
   if (ServiceWidget) {

@@ -1,5 +1,7 @@
 import { withAuth } from "utils/auth";
 import getServiceWidget from "utils/config/service-helpers";
+import { hasDefinition } from "utils/declarative/definition";
+import declarativeProxyHandler from "utils/declarative/handler";
 import createLogger from "utils/logger";
 import { formatApiCall } from "utils/proxy/api-helpers";
 import genericProxyHandler from "utils/proxy/handlers/generic";
@@ -52,7 +54,8 @@ async function handler(req, res) {
     if (type === "calendar") type = "ical";
     else if (service === "unifi_console" && group === "unifi_console") type = "unifi_console";
 
-    const widget = widgets[type];
+    // code widgets win over declarative definitions (CONF_DIR/widgets/<type>.yaml) of the same type
+    const widget = widgets[type] ?? (hasDefinition(type) ? { proxyHandler: declarativeProxyHandler } : undefined);
 
     if (!widget) {
       logger.debug("Unknown proxy service type: %s", type);

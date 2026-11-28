@@ -78,6 +78,9 @@ vi.mock("utils/config/docker", () => dockerCfg);
 vi.mock("utils/config/kubernetes", () => kubeCfg);
 vi.mock("utils/kubernetes/export", () => ({ default: kubeApi }));
 
+const { hasDefinition } = vi.hoisted(() => ({ hasDefinition: vi.fn(() => false) }));
+vi.mock("utils/declarative/definition", () => ({ hasDefinition }));
+
 vi.mock("utils/logger", () => ({
   // Keep a stable logger instance so tests don't depend on module re-imports.
   default: vi.fn(() => state.logger),
@@ -308,6 +311,33 @@ describe("utils/config/service-helpers", () => {
     expect(portainer.href).toBe("https://portainer.example.com");
     expect(onlyBad.links).toBeUndefined();
     expect(notAList.links).toBeUndefined();
+  });
+
+  it("cleanServiceGroups marks widgets with a declarative definition and keeps their options server-side", async () => {
+    const { cleanServiceGroups } = await import("./service-helpers");
+    hasDefinition.mockImplementation((type) => type === "wiki");
+
+    const cleaned = cleanServiceGroups([
+      {
+        name: "Group",
+        services: [
+          {
+            name: "svc",
+            widgets: [
+              { type: "wiki", url: "https://wiki.example", tokenSecret: "secret", fields: ["books"] },
+              { type: "iframe", src: "https://example.com" },
+            ],
+          },
+        ],
+      },
+    ]);
+
+    const [wiki, iframe] = cleaned[0].services[0].widgets;
+    expect(wiki).toMatchObject({ type: "wiki", declarative: true, fields: ["books"] });
+    expect(wiki.url).toBeUndefined();
+    expect(wiki.tokenSecret).toBeUndefined();
+    expect(iframe.declarative).toBeUndefined();
+    hasDefinition.mockImplementation(() => false);
   });
 
   it("cleanServiceGroups normalizes weights, moves widget->widgets, and parses per-widget settings", async () => {

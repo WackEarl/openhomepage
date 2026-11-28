@@ -21,6 +21,12 @@ vi.mock("widgets/components", () => ({
   },
 }));
 
+vi.mock("widgets/_declarative/component", () => ({
+  default: function DeclarativeMock({ service }) {
+    return <div data-testid="declarative-widget">{service.widget?.type}</div>;
+  },
+}));
+
 import Widget from "./widget";
 
 describe("components/services/widget", () => {
@@ -34,5 +40,18 @@ describe("components/services/widget", () => {
     render(<Widget widget={{ type: "nope" }} service={{ name: "Svc" }} />);
 
     expect(screen.getByText("widget.missing_type")).toBeInTheDocument();
+  });
+
+  it("renders the declarative widget when a definition exists for an unknown type", () => {
+    render(<Widget widget={{ type: "wiki", declarative: true }} service={{ name: "Svc" }} />);
+
+    expect(screen.getByTestId("declarative-widget")).toHaveTextContent("wiki");
+  });
+
+  it("prefers code widgets over declarative definitions of the same type", () => {
+    render(<Widget widget={{ type: "mock", declarative: true }} service={{ name: "Svc" }} />);
+
+    expect(screen.getByTestId("mock-service-widget")).toBeInTheDocument();
+    expect(screen.queryByTestId("declarative-widget")).not.toBeInTheDocument();
   });
 });
