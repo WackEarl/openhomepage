@@ -25,6 +25,7 @@ const FORMAT_KEYS = [
   "format",
   "scale",
   "remap",
+  "translateRemap",
   "prefix",
   "suffix",
   "locale",
@@ -297,6 +298,9 @@ function validateFields(fields, requestNames) {
       checkKeys(field, FIELD_KEYS, `fields.${id}`);
       if (field.label !== undefined) checkString(field.label, `fields.${id}.label`);
       if (field.remap !== undefined && !Array.isArray(field.remap)) fail(`fields.${id}.remap must be a list`);
+      if (field.translateRemap !== undefined && typeof field.translateRemap !== "boolean") {
+        fail(`fields.${id}.translateRemap must be true or false`);
+      }
       return [id, validateFieldValue(id, field, requestNames)];
     }),
   );

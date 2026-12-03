@@ -1,0 +1,34 @@
+schemaVersion: 1
+id: photoprism
+auth:
+  - when: { key: true, username: false }
+    type: bearer
+    token: "{key}"
+requests:
+  session_login:
+    path: /api/v1/session
+    method: POST
+    body: { username: "{username}", password: "{password}" }
+    when: { username: true, password: true }
+  session_key:
+    path: /api/v1/session
+    method: POST
+    body: { authToken: "{key}" }
+    when: { key: true, username: false }
+fields:
+  albums:
+    label: photoprism.albums
+    value: "coalesce($session_login.config.count.albums, $session_key.config.count.albums)"
+    format: number
+  photos:
+    label: photoprism.photos
+    value: "coalesce($session_login.config.count.photos, $session_key.config.count.photos)"
+    format: number
+  videos:
+    label: photoprism.videos
+    value: "coalesce($session_login.config.count.videos, $session_key.config.count.videos)"
+    format: number
+  people:
+    label: photoprism.people
+    value: "coalesce($session_login.config.count.people, $session_key.config.count.people)"
+    format: number

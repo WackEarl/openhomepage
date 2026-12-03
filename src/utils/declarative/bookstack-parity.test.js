@@ -82,7 +82,7 @@ describe("declarative BookStack example (parity with widgets/bookstack)", () => 
     expect(Object.keys(definition.fields)).toEqual(["shelves", "books", "chapters", "pages"]);
     Object.entries(definition.fields).forEach(([id, field]) => {
       expect(field.label).toBe(`bookstack.${id}`);
-      expect(field.format).toBe("number");
+      expect(field.format).toBeUndefined();
     });
     expect(definition.defaultFields).toEqual(["shelves", "books", "chapters", "pages"]);
   });

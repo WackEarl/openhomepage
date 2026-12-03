@@ -1,0 +1,9 @@
+schemaVersion: 1
+id: ombi
+auth: { type: header, name: X-API-Key, value: "{key}" }
+requests:
+  counts: { path: /api/v1/Request/count }
+fields:
+  pending: { label: ombi.pending, path: $.pending }
+  approved: { label: ombi.approved, path: $.approved }
+  available: { label: ombi.available, path: $.available }

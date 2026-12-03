@@ -51,7 +51,8 @@ export function formatValue(t, mapping, rawValue) {
   for (let i = 0; i < remaps.length; i += 1) {
     const remap = remaps[i];
     if (remap?.any || remap?.value === value) {
-      value = remap.to;
+      // translateRemap turns the target of a matching rule into a translated text, so "to" is a language key
+      value = mapping.translateRemap === true && typeof remap.to === "string" ? t(remap.to) : remap.to;
       break;
     }
   }

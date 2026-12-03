@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: readarr
+requests:
+  book: { path: /api/v1/book, query: { apikey: "{key}" } }
+  wanted: { path: /api/v1/wanted/missing, query: { apikey: "{key}" } }
+  queue: { path: /api/v1/queue/status, query: { apikey: "{key}" } }
+fields:
+  wanted: { label: readarr.wanted, source: wanted, path: $.totalRecords, format: number }
+  queued: { label: readarr.queued, source: queue, path: $.totalCount, format: number }
+  books: { label: readarr.books, source: book, value: "count($, @.statistics.bookFileCount > 0)", format: number }

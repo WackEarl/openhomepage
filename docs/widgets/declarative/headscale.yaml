@@ -1,0 +1,16 @@
+schemaVersion: 1
+id: headscale
+auth: { type: bearer, token: "{key}" }
+requests:
+  node: { path: "/api/v1/node/{nodeId}" }
+fields:
+  name: { label: headscale.name, path: $.node.givenName }
+  address: { label: headscale.address, path: "$.node.ipAddresses[0]" }
+  last_seen: { label: headscale.last_seen, path: $.node.lastSeen, format: relativeDate }
+  status:
+    label: headscale.status
+    value: "$.node.online == true"
+    remap:
+      - { value: true, to: headscale.online }
+      - { any: true, to: headscale.offline }
+    translateRemap: true

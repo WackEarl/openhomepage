@@ -1,0 +1,12 @@
+schemaVersion: 1
+id: prometheus
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  targets: { path: /api/v1/targets, query: { state: active } }
+fields:
+  targets_up: { label: prometheus.targets_up, value: 'count($.data.activeTargets, @.health == "up")', format: number }
+  targets_down:
+    { label: prometheus.targets_down, value: 'count($.data.activeTargets, @.health == "down")', format: number }
+  targets_total: { label: prometheus.targets_total, value: "count($.data.activeTargets)", format: number }

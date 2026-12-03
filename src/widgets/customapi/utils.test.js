@@ -73,6 +73,14 @@ describe("widgets/customapi/utils", () => {
     expect(formatValue(t, mapping, raw)).toBe(expected);
   });
 
+  it("translates the target of a matching remap rule only with translateRemap", () => {
+    const translate = (key) => `translated(${key})`;
+    const remap = [{ value: "OL", to: "peanut.online" }];
+    expect(formatValue(translate, { remap, translateRemap: true }, "OL")).toBe("translated(peanut.online)");
+    expect(formatValue(translate, { remap, translateRemap: true }, "other")).toBe("other");
+    expect(formatValue(translate, { remap }, "OL")).toBe("peanut.online");
+  });
+
   it("passes decimals and maximumFractionDigits to the formatters that support them", () => {
     const calls = [];
     const recordingT = (key, options) => {

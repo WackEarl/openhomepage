@@ -30,8 +30,9 @@ vi.mock("next-i18next/pages", () => ({
     t: (key, opts) => {
       if (!key.startsWith("common.")) return key;
       const { value, ...formatOptions } = opts ?? {};
-      const sorted = Object.fromEntries(Object.entries(formatOptions).sort(([a], [b]) => a.localeCompare(b)));
-      return `${key}(${value}${Object.keys(sorted).length ? `; ${JSON.stringify(sorted)}` : ""})`;
+      const defined = Object.entries(formatOptions).filter(([, option]) => option !== undefined);
+      const sorted = Object.fromEntries(defined.sort(([a], [b]) => a.localeCompare(b)));
+      return `${key}(${value}${defined.length ? `; ${JSON.stringify(sorted)}` : ""})`;
     },
   }),
 }));

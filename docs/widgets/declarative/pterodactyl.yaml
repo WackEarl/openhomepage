@@ -1,0 +1,9 @@
+schemaVersion: 1
+id: pterodactyl
+auth: { type: bearer, token: "{key}" }
+requests:
+  nodes: { path: /api/application/nodes, query: { include: servers } }
+fields:
+  nodes: { label: pterodactyl.nodes, value: "count($.data)" }
+  servers:
+    { label: pterodactyl.servers, value: "coalesce(sum($.data, count(@.attributes.relationships.servers.data)), 0)" }
