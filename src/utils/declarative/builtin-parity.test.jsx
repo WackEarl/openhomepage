@@ -81,11 +81,13 @@ function describeRequest(url, params) {
       .filter(([name]) => !IGNORED_HEADERS.includes(name))
       .sort(([a], [b]) => a.localeCompare(b)),
   );
+  const method = (params?.method ?? "GET").toUpperCase();
   return {
-    method: (params?.method ?? "GET").toUpperCase(),
+    method,
     url: `${parsed.origin}${parsed.pathname}`,
     query,
-    body: normalizeBody(params?.body),
+    // a body on a GET request is meaningless (some code widgets send "{}"), so it is not compared
+    body: method === "GET" ? null : normalizeBody(params?.body),
     headers,
   };
 }

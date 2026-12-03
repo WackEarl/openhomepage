@@ -1,0 +1,30 @@
+schemaVersion: 1
+id: zabbix
+auth:
+  - when: { key: true }
+    type: bearer
+    token: "{key}"
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  trigger:
+    path: /api_jsonrpc.php
+    method: POST
+    body:
+      jsonrpc: "2.0"
+      method: trigger.get
+      params:
+        output: [triggerid, description, priority]
+        filter: { value: 1 }
+        sortfield: priority
+        sortorder: DESC
+        monitored: "true"
+      id: 1
+defaultFields: [warning, average, high, disaster]
+fields:
+  unclassified: { label: zabbix.unclassified, value: 'count($.result, @.priority == "0")', format: number }
+  information: { label: zabbix.information, value: 'count($.result, @.priority == "1")', format: number }
+  warning: { label: zabbix.warning, value: 'count($.result, @.priority == "2")', format: number }
+  average: { label: zabbix.average, value: 'count($.result, @.priority == "3")', format: number }
+  high: { label: zabbix.high, value: 'count($.result, @.priority == "4")', format: number }
+  disaster: { label: zabbix.disaster, value: 'count($.result, @.priority == "5")', format: number }

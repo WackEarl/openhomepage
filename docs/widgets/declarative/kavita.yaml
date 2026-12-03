@@ -1,0 +1,24 @@
+schemaVersion: 1
+id: kavita
+auth:
+  - when: { username: true, password: true }
+    type: login
+    request:
+      path: /api/Account/login
+      body: { username: "{username}", password: "{password}", apiKey: "" }
+    token: $.token
+    value: "Bearer {token}"
+    retryStatus: [401, 403]
+  - when: { key: true }
+    type: login
+    request:
+      path: /api/Account/login
+      body: { username: "", password: "", apiKey: "{key}" }
+    token: $.token
+    value: "Bearer {token}"
+    retryStatus: [401, 403]
+requests:
+  stats: { path: /api/Stats/server/stats }
+fields:
+  seriesCount: { label: kavita.seriesCount, path: $.seriesCount, format: number }
+  totalFiles: { label: kavita.totalFiles, path: $.totalFiles, format: number }

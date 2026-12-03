@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: netdata
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  info: { path: /api/v1/info }
+fields:
+  warnings: { label: netdata.warnings, path: $.alarms.warning, format: number }
+  criticals: { label: netdata.criticals, path: $.alarms.critical, format: number }

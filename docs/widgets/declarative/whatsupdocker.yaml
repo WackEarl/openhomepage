@@ -1,0 +1,13 @@
+schemaVersion: 1
+id: whatsupdocker
+auth:
+  - when: { key: true }
+    type: bearer
+    token: "{key}"
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  containers: { path: /api/containers }
+fields:
+  monitoring: { label: whatsupdocker.monitoring, source: containers, value: count($) }
+  updates: { label: whatsupdocker.updates, source: containers, value: "count($, @.updateAvailable)" }
