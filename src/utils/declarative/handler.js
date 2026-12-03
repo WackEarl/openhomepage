@@ -1,8 +1,17 @@
 import buildAuthHeaders from "./auth";
 import { DefinitionError, loadDefinition, publicSpec } from "./definition";
+import { evaluateExpression } from "./expression";
 import { evaluateJsonPath, parseJsonPath } from "./jsonpath";
 import { LoginError, getToken, invalidateToken, loginHeaders, needsRelogin } from "./login";
-import { TemplateError, fillBody, fillHeaderValue, fillPath, fillTemplate } from "./template";
+import {
+  TemplateError,
+  fillBody,
+  fillHeaderValue,
+  fillPath,
+  fillTemplate,
+  matchesWhen,
+  resolveOptions,
+} from "./template";
 
 import getServiceWidget from "utils/config/service-helpers";
 import createLogger from "utils/logger";
@@ -64,13 +73,20 @@ async function sendRequest(name, request, base, headers, options) {
 
   let status;
   let data;
+  let responseHeaders;
   try {
-    [status, , data] = await httpProxy(url.toString(), params);
+    [status, , data, responseHeaders] = await httpProxy(url.toString(), params);
   } catch (error) {
     // httpProxy may reject with [status, error]. Refused redirects (maxRedirects: 0) and most network
     // errors are resolved as HTTP 500 instead and handled below.
     logger.debug("Request %s for %s failed: %s", name, url.origin, error?.[1]?.message ?? error);
     throw new RequestError(`Request "${name}" failed`, 502, url);
+  }
+
+  // httpProxy turns network errors, timeouts and refused redirects into an HTTP 500 without response
+  // headers. Report them as such, a real HTTP 500 of the service has headers.
+  if (status === 500 && responseHeaders === null) {
+    throw new RequestError(`Request "${name}" failed (network error, timeout or refused redirect)`, 502, url);
   }
 
   if (status < 200 || status >= 300) {
@@ -85,30 +101,46 @@ async function sendRequest(name, request, base, headers, options) {
   }
 }
 
-export async function evaluateDefinition(definition, options) {
+// The first auth block whose "when" condition matches the widget options, or no auth.
+export function selectAuth(definition, options) {
+  return [definition.auth].flat().find((block) => matchesWhen(block.when, options)) ?? { type: "none" };
+}
+
+function evaluateField(field, bySource) {
+  if (field.expression) {
+    return evaluateExpression(field.expression, { sources: bySource, defaultSource: field.source });
+  }
+  return evaluateJsonPath(parseJsonPath(field.path), bySource[field.source]);
+}
+
+export async function evaluateDefinition(definition, widgetOptions) {
+  const options = resolveOptions(definition.options, widgetOptions);
   const base = parseBaseUrl(options.url);
+  const auth = selectAuth(definition, options);
+  const active = { ...definition, auth };
   const headers = Object.fromEntries(
     Object.entries(definition.headers).map(([name, value]) => [name, fillHeaderValue(value, options)]),
   );
-  Object.assign(headers, buildAuthHeaders(definition.auth, options));
+  Object.assign(headers, buildAuthHeaders(auth, options));
 
-  const entries = Object.entries(definition.requests);
+  // Requests with a "when" condition that does not match are skipped, their source stays empty.
+  const entries = Object.entries(definition.requests).filter(([, request]) => matchesWhen(request.when, options));
   const runAll = (extraHeaders) =>
     Promise.all(
       entries.map(([name, request]) => sendRequest(name, request, base, { ...headers, ...extraHeaders }, options)),
     );
 
   let responses;
-  if (definition.auth.type === "login") {
+  if (auth.type === "login") {
     const sendLogin = (name, request) => sendRequest(name, request, base, headers, options);
-    let { key, token } = await getToken(definition, base, options, sendLogin);
-    responses = await runAll(loginHeaders(definition, options, token));
+    let { key, token } = await getToken(active, base, options, sendLogin);
+    responses = await runAll(loginHeaders(active, options, token));
 
-    if (responses.some((response, i) => needsRelogin(definition, entries[i][0], response))) {
+    if (responses.some((response, i) => needsRelogin(active, entries[i][0], response))) {
       logger.debug("Declarative widget %s: token rejected, logging in again", definition.id);
       invalidateToken(key);
-      ({ key, token } = await getToken(definition, base, options, sendLogin));
-      responses = await runAll(loginHeaders(definition, options, token));
+      ({ key, token } = await getToken(active, base, options, sendLogin));
+      responses = await runAll(loginHeaders(active, options, token));
     }
   } else {
     responses = await runAll({});
@@ -121,10 +153,7 @@ export async function evaluateDefinition(definition, options) {
   const bySource = Object.fromEntries(entries.map(([name], i) => [name, responses[i].json]));
 
   const values = Object.fromEntries(
-    Object.entries(definition.fields).map(([id, field]) => [
-      id,
-      evaluateJsonPath(parseJsonPath(field.path), bySource[field.source]),
-    ]),
+    Object.entries(definition.fields).map(([id, field]) => [id, evaluateField(field, bySource)]),
   );
 
   return { spec: publicSpec(definition), values };

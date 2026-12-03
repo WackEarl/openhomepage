@@ -1,7 +1,7 @@
 import { createHash } from "crypto";
 
 import { evaluateJsonPath, parseJsonPath } from "./jsonpath";
-import { fillBody, fillHeaderValue, fillPath, fillTemplate } from "./template";
+import { TemplateError, fillBody, fillHeaderValue, fillPath, fillTemplate } from "./template";
 
 // Server-side token cache for declarative widgets with `auth.type: login`. Tokens never leave the
 // server: they are only used for request headers and are not part of the widget response.
@@ -36,6 +36,13 @@ export function tokenCacheKey(definition, base, options) {
   return createHash("sha256").update(material).digest("hex");
 }
 
+// Expired tokens are never used again, so they are removed whenever a new one is stored.
+function dropExpiredTokens(currentTime) {
+  tokens.forEach((entry, key) => {
+    if (entry.expires <= currentTime) tokens.delete(key);
+  });
+}
+
 export function invalidateToken(key) {
   tokens.delete(key);
 }
@@ -46,7 +53,9 @@ async function fetchToken(definition, base, options, send) {
   try {
     response = await send("login", auth.request);
   } catch (error) {
-    throw new LoginError("Login failed", error?.status ?? 502);
+    // A missing widget option is a configuration problem and says which option.
+    if (error instanceof TemplateError) throw error;
+    throw new LoginError("Login request failed (network error, timeout or refused redirect)", 502);
   }
   if (response.status < 200 || response.status >= 300) {
     // The login response body is not passed on, it may echo credentials.
@@ -70,6 +79,7 @@ export async function getToken(definition, base, options, send, { now = Date.now
       key,
       fetchToken(definition, base, options, send)
         .then((token) => {
+          dropExpiredTokens(now());
           tokens.set(key, { token, expires: now() + definition.auth.ttl * 1000 });
           return token;
         })

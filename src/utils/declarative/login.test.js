@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { validateDefinition } from "./definition";
 import { clearTokenCache, getToken, invalidateToken, loginHeaders, needsRelogin, tokenCacheKey } from "./login";
+import { TemplateError } from "./template";
 
 const definition = validateDefinition(
   {
@@ -103,11 +104,31 @@ describe("utils/declarative/login", () => {
     const broken = vi.fn(async () => {
       throw Object.assign(new Error("Request failed"), { status: 502 });
     });
-    await expect(getToken(definition, base, options, broken)).rejects.toMatchObject({ message: "Login failed" });
+    await expect(getToken(definition, base, options, broken)).rejects.toMatchObject({
+      message: "Login request failed (network error, timeout or refused redirect)",
+      status: 502,
+    });
+
+    // a missing widget option keeps its own message
+    const missing = vi.fn(async () => {
+      throw new TemplateError('missing widget option "password"');
+    });
+    await expect(getToken(definition, base, options, missing)).rejects.toThrow('missing widget option "password"');
 
     // a failed login is not cached
     const send = loginOk("tok-2");
     expect((await getToken(definition, base, options, send)).token).toBe("tok-2");
+  });
+
+  it("removes expired tokens when a new token is stored", async () => {
+    const first = loginOk("tok-a");
+    await getToken(definition, base, options, first, { now: () => 0 });
+    await getToken(definition, base, { ...options, username: "other" }, loginOk("tok-b"), { now: () => 100_000 });
+
+    // the first entry would still be valid at time 0 if it had not been dropped
+    const again = loginOk("tok-a2");
+    expect((await getToken(definition, base, options, again, { now: () => 0 })).token).toBe("tok-a2");
+    expect(again).toHaveBeenCalledTimes(1);
   });
 
   it("builds the token header", () => {

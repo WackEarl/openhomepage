@@ -149,4 +149,160 @@ describe("utils/declarative/definition", () => {
     });
     expect(JSON.stringify(spec)).not.toMatch(/key|api\/stats|bearer|X-Secret/);
   });
+
+  describe("options, conditions and expressions", () => {
+    it("validates declared options", () => {
+      const definition = validateDefinition(
+        withChanges({ options: { version: { default: 2, values: [1, 2] }, mode: {} } }),
+        "demo",
+      );
+      expect(definition.options).toEqual({ version: { default: 2, values: [1, 2] }, mode: {} });
+      expect(validateDefinition(minimal, "demo").options).toEqual({});
+
+      expect(() => validateDefinition(withChanges({ options: [] }), "demo")).toThrow("options must be an object");
+      expect(() => validateDefinition(withChanges({ options: { url: {} } }), "demo")).toThrow(
+        "not a valid option name",
+      );
+      expect(() => validateDefinition(withChanges({ options: { "a b": {} } }), "demo")).toThrow(
+        "not a valid option name",
+      );
+      expect(() => validateDefinition(withChanges({ options: { v: { other: 1 } } }), "demo")).toThrow(
+        'unknown key "other"',
+      );
+      expect(() => validateDefinition(withChanges({ options: { v: { default: {} } } }), "demo")).toThrow("scalar");
+      expect(() => validateDefinition(withChanges({ options: { v: { values: [] } } }), "demo")).toThrow(
+        "list of scalars",
+      );
+      expect(() => validateDefinition(withChanges({ options: { v: { default: 3, values: [1, 2] } } }), "demo")).toThrow(
+        "one of its values",
+      );
+    });
+
+    it("validates conditions on requests", () => {
+      const definition = validateDefinition(
+        withChanges({ requests: { stats: { path: "/api/stats", when: { version: 2, key: true } } } }),
+        "demo",
+      );
+      expect(definition.requests.stats.when).toEqual({ version: 2, key: true });
+      expect(() => validateDefinition(withChanges({ requests: { stats: { path: "/a", when: [] } } }), "demo")).toThrow(
+        "object of option conditions",
+      );
+      expect(() => validateDefinition(withChanges({ requests: { stats: { path: "/a", when: {} } } }), "demo")).toThrow(
+        "object of option conditions",
+      );
+      expect(() =>
+        validateDefinition(withChanges({ requests: { stats: { path: "/a", when: { "a-b": 1 } } } }), "demo"),
+      ).toThrow("not a valid option name");
+      expect(() =>
+        validateDefinition(withChanges({ requests: { stats: { path: "/a", when: { a: {} } } } }), "demo"),
+      ).toThrow("string, number, true or false");
+    });
+
+    it("accepts a list of auth blocks with conditions", () => {
+      const definition = validateDefinition(
+        withChanges({
+          auth: [
+            { when: { key: true }, type: "bearer", token: "{key}" },
+            { when: { username: true }, type: "basic" },
+            { type: "none" },
+          ],
+        }),
+        "demo",
+      );
+      expect(definition.auth.map((block) => block.type)).toEqual(["bearer", "basic", "none"]);
+      expect(definition.auth[0].when).toEqual({ key: true });
+      expect(() => validateDefinition(withChanges({ auth: [] }), "demo")).toThrow("empty list");
+      expect(() => validateDefinition(withChanges({ auth: [{ type: "header" }] }), "demo")).toThrow("auth[0].name");
+      expect(() => validateDefinition(withChanges({ auth: [{ type: "nope" }] }), "demo")).toThrow("auth[0].type");
+    });
+
+    it("does not allow conditions on the login request itself", () => {
+      expect(() =>
+        validateDefinition(
+          withChanges({ auth: { type: "login", request: { path: "/login", when: { a: 1 } } } }),
+          "demo",
+        ),
+      ).toThrow('auth.request must not have "when"');
+    });
+
+    it("validates a field expression and its sources", () => {
+      const definition = validateDefinition(
+        withChanges({
+          requests: { stats: { path: "/api/stats" }, other: { path: "/api/other" } },
+          fields: {
+            up: { source: "stats", value: 'count($.items, @.status == "up")' },
+            ratio: { value: "$stats.used / $other.total * 100", format: "percent" },
+          },
+        }),
+        "demo",
+      );
+      expect(definition.fields.up.source).toBe("stats");
+      expect(definition.fields.up.expression.ast.type).toBe("call");
+      expect(definition.fields.ratio.source).toBeUndefined();
+      // the compiled expression never reaches the browser
+      expect(JSON.stringify(publicSpec(definition))).not.toContain("expression");
+      expect(publicSpec(definition).fields.ratio).toEqual({ format: "percent" });
+    });
+
+    it("uses the only request as the default source of an expression", () => {
+      const definition = validateDefinition(withChanges({ fields: { n: { value: "count($.items)" } } }), "demo");
+      expect(definition.fields.n.source).toBe("stats");
+    });
+
+    it("rejects bad expressions", () => {
+      const two = { stats: { path: "/api/stats" }, other: { path: "/api/other" } };
+      expect(() => validateDefinition(withChanges({ fields: { n: { value: "1 +" } } }), "demo")).toThrow(
+        "fields.n.value",
+      );
+      expect(() => validateDefinition(withChanges({ fields: { n: { value: "foo(1)" } } }), "demo")).toThrow(
+        "unknown function",
+      );
+      expect(() => validateDefinition(withChanges({ fields: { n: { path: "$.a", value: "1" } } }), "demo")).toThrow(
+        'either "path" or "value"',
+      );
+      expect(() => validateDefinition(withChanges({ fields: { n: { value: "$nope.a" } } }), "demo")).toThrow(
+        '"$nope" is not a request name',
+      );
+      expect(() => validateDefinition(withChanges({ requests: two, fields: { n: { value: "$.a" } } }), "demo")).toThrow(
+        'needs "source"',
+      );
+      expect(() =>
+        validateDefinition(withChanges({ requests: two, fields: { n: { source: "x", value: "1" } } }), "demo"),
+      ).toThrow("must name one of the requests");
+      // constants and named sources need no default source
+      expect(
+        validateDefinition(withChanges({ requests: two, fields: { n: { value: "1 + $stats.a" } } }), "demo"),
+      ).toBeTruthy();
+    });
+
+    it("rejects dot segments in paths and {url} in bodies", () => {
+      ["/api/../x", "/api/./x", "/..", "/api/%2e%2E/x", "/api/%2e/x"].forEach((requestPath) => {
+        expect(() => validateDefinition(withChanges({ requests: { stats: { path: requestPath } } }), "demo")).toThrow(
+          "segments",
+        );
+      });
+      expect(
+        validateDefinition(withChanges({ requests: { stats: { path: "/api/v1.2/a..b/.hidden" } } }), "demo"),
+      ).toBeTruthy();
+
+      expect(() =>
+        validateDefinition(
+          withChanges({ requests: { stats: { path: "/a", method: "POST", body: { nested: ["{url}"] } } } }),
+          "demo",
+        ),
+      ).toThrow('"{url}" must not be used');
+      expect(() =>
+        validateDefinition(
+          withChanges({ auth: { type: "login", request: { path: "/login", body: { target: "{url}" } } } }),
+          "demo",
+        ),
+      ).toThrow('"{url}" must not be used');
+      expect(() =>
+        validateDefinition(
+          withChanges({ auth: [{ type: "header", name: "X-A", value: "{url}" }, { type: "none" }] }),
+          "demo",
+        ),
+      ).toThrow('"{url}" must not be used');
+    });
+  });
 });

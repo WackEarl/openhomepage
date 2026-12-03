@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from "fs";
 import path from "path";
 
 import { AUTH_TYPES } from "./auth";
+import { ExpressionError, parseExpression } from "./expression";
 import { parseJsonPath } from "./jsonpath";
 import { templateOptions } from "./template";
 
@@ -38,6 +39,7 @@ const TOP_LEVEL_KEYS = [
   "id",
   "auth",
   "headers",
+  "options",
   "requests",
   "fields",
   "defaultFields",
@@ -50,11 +52,12 @@ const AUTH_KEYS = {
   header: ["name", "value"],
   login: ["request", "token", "header", "value", "ttl", "retryStatus", "retryIfEmpty"],
 };
+const OPTION_NAME_PATTERN = /^[A-Za-z_]\w*$/;
 const LOGIN_STRING_KEYS = ["header", "value"];
 export const DEFAULT_LOGIN_TTL = 3600;
 export const DEFAULT_RETRY_STATUS = [401, 403];
-const REQUEST_KEYS = ["path", "method", "query", "body"];
-const FIELD_KEYS = ["label", "source", "path", ...FORMAT_KEYS];
+const REQUEST_KEYS = ["path", "method", "query", "body", "when"];
+const FIELD_KEYS = ["label", "source", "path", "value", ...FORMAT_KEYS];
 
 export class DefinitionError extends Error {}
 
@@ -99,24 +102,71 @@ function validatePath(requestPath, where) {
   if (requestPath.includes("@") || requestPath.includes("?") || requestPath.includes("#")) {
     fail(`${where} must not contain "@", "?" or "#" (use "query" for query parameters)`);
   }
+  // The URL parser would resolve these and leave the path prefix of the service url.
+  if (requestPath.split("/").some((segment) => /^(\.|%2e){1,2}$/i.test(segment))) {
+    fail(`${where} must not contain "." or ".." segments`);
+  }
 }
 
-function validateAuth(auth) {
+function validateWhen(when, where) {
+  if (!isPlainObject(when) || Object.keys(when).length === 0) fail(`${where} must be an object of option conditions`);
+  Object.entries(when).forEach(([name, expected]) => {
+    if (!OPTION_NAME_PATTERN.test(name)) fail(`${where}: "${name}" is not a valid option name`);
+    if (!["string", "number", "boolean"].includes(typeof expected)) {
+      fail(`${where}.${name} must be a string, number, true or false`);
+    }
+  });
+  return when;
+}
+
+function validateOptions(options) {
+  if (options === undefined) return {};
+  if (!isPlainObject(options)) fail("options must be an object");
+  return Object.fromEntries(
+    Object.entries(options).map(([name, spec]) => {
+      if (!OPTION_NAME_PATTERN.test(name) || name === "url") fail(`options: "${name}" is not a valid option name`);
+      if (!isPlainObject(spec)) fail(`options.${name} must be an object`);
+      checkKeys(spec, ["default", "values"], `options.${name}`);
+      const isScalar = (value) => ["string", "number", "boolean"].includes(typeof value);
+      if (spec.default !== undefined && !isScalar(spec.default)) fail(`options.${name}.default must be a scalar`);
+      if (spec.values !== undefined) {
+        if (!Array.isArray(spec.values) || spec.values.length === 0 || !spec.values.every(isScalar)) {
+          fail(`options.${name}.values must be a list of scalars`);
+        }
+        if (spec.default !== undefined && !spec.values.map(String).includes(String(spec.default))) {
+          fail(`options.${name}.default must be one of its values`);
+        }
+      }
+      return [name, spec];
+    }),
+  );
+}
+
+// "auth" is one block, or a list of blocks that each have a "when" condition on widget options. The
+// first block whose condition matches is used (see selectAuth in handler.js).
+function validateAuthBlocks(auth) {
+  if (!Array.isArray(auth)) return validateAuth(auth, "auth");
+  if (auth.length === 0) fail("auth must not be an empty list");
+  return auth.map((block, index) => validateAuth(block, `auth[${index}]`));
+}
+
+function validateAuth(auth, where) {
   if (auth === undefined) return { type: "none" };
-  if (!isPlainObject(auth)) fail("auth must be an object");
+  if (!isPlainObject(auth)) fail(`${where} must be an object`);
   const type = auth.type ?? "none";
-  if (!AUTH_TYPES.includes(type)) fail(`auth.type must be one of ${AUTH_TYPES.join(", ")}`);
-  checkKeys(auth, ["type", ...AUTH_KEYS[type]], "auth");
-  if (type === "login") return validateLogin(auth);
+  if (!AUTH_TYPES.includes(type)) fail(`${where}.type must be one of ${AUTH_TYPES.join(", ")}`);
+  checkKeys(auth, ["type", "when", ...AUTH_KEYS[type]], where);
+  const when = auth.when === undefined ? undefined : validateWhen(auth.when, `${where}.when`);
+  if (type === "login") return { ...validateLogin(auth), when };
   if (type === "header") {
-    checkString(auth.name, "auth.name");
-    if (!HEADER_NAME_PATTERN.test(auth.name)) fail("auth.name is not a valid header name");
-    checkString(auth.value, "auth.value");
+    checkString(auth.name, `${where}.name`);
+    if (!HEADER_NAME_PATTERN.test(auth.name)) fail(`${where}.name is not a valid header name`);
+    checkString(auth.value, `${where}.value`);
   }
   AUTH_KEYS[type].forEach((key) => {
-    if (auth[key] !== undefined) checkString(auth[key], `auth.${key}`);
+    if (auth[key] !== undefined) checkString(auth[key], `${where}.${key}`);
   });
-  return { ...auth, type };
+  return { ...auth, type, when };
 }
 
 function validateHeaders(headers) {
@@ -144,12 +194,14 @@ function validateRequest(request, where, defaultMethod = "GET") {
     });
   }
   if (request.body !== undefined && method !== "POST") fail(`${where}.body needs method POST`);
-  return { ...request, method };
+  const when = request.when === undefined ? undefined : validateWhen(request.when, `${where}.when`);
+  return { ...request, method, when };
 }
 
 function validateLogin(auth) {
   if (auth.request === undefined) fail("auth.request is required for login");
   const request = validateRequest(auth.request, "auth.request", "POST");
+  if (request.when !== undefined) fail('auth.request must not have "when"');
   const token = auth.token ?? "$.token";
   try {
     parseJsonPath(token);
@@ -196,6 +248,42 @@ function validateRequests(requests) {
   );
 }
 
+function validateFieldValue(id, field, requestNames) {
+  const where = `fields.${id}`;
+  const soleRequest = requestNames.length === 1 ? requestNames[0] : undefined;
+  const source = field.source ?? soleRequest;
+  if (field.source !== undefined && !requestNames.includes(field.source)) {
+    fail(`${where}.source must name one of the requests`);
+  }
+
+  if (field.value === undefined) {
+    if (!requestNames.includes(source)) fail(`${where}.source must name one of the requests`);
+    const fieldPath = field.path ?? "$";
+    try {
+      parseJsonPath(fieldPath);
+    } catch (error) {
+      fail(`${where}.path: ${error.message}`);
+    }
+    return { ...field, source, path: fieldPath };
+  }
+
+  if (field.path !== undefined) fail(`${where} must have either "path" or "value", not both`);
+  let expression;
+  try {
+    expression = parseExpression(field.value);
+  } catch (error) {
+    if (!(error instanceof ExpressionError)) throw error;
+    fail(`${where}.value: ${error.message}`);
+  }
+  expression.sources.forEach((name) => {
+    if (!requestNames.includes(name)) fail(`${where}.value: "$${name}" is not a request name`);
+  });
+  if (expression.usesDefaultSource && source === undefined) {
+    fail(`${where}.value: "$" needs "source" because there is more than one request, or use "$name"`);
+  }
+  return { ...field, source, expression };
+}
+
 function validateFields(fields, requestNames) {
   if (!isPlainObject(fields) || Object.keys(fields).length === 0) fail("fields must define at least one field");
 
@@ -204,19 +292,28 @@ function validateFields(fields, requestNames) {
       if (!NAME_PATTERN.test(id)) fail(`field id "${id}" is invalid`);
       if (!isPlainObject(field)) fail(`fields.${id} must be an object`);
       checkKeys(field, FIELD_KEYS, `fields.${id}`);
-      const source = field.source ?? (requestNames.length === 1 ? requestNames[0] : undefined);
-      if (!requestNames.includes(source)) fail(`fields.${id}.source must name one of the requests`);
-      const fieldPath = field.path ?? "$";
-      try {
-        parseJsonPath(fieldPath);
-      } catch (error) {
-        fail(`fields.${id}.path: ${error.message}`);
-      }
       if (field.label !== undefined) checkString(field.label, `fields.${id}.label`);
       if (field.remap !== undefined && !Array.isArray(field.remap)) fail(`fields.${id}.remap must be a list`);
-      return [id, { ...field, source, path: fieldPath }];
+      return [id, validateFieldValue(id, field, requestNames)];
     }),
   );
+}
+
+// String leaves of a JSON body, where templates may appear.
+function bodyTemplates(body) {
+  if (typeof body === "string") return [body];
+  if (Array.isArray(body)) return body.flatMap(bodyTemplates);
+  if (body && typeof body === "object") return Object.values(body).flatMap(bodyTemplates);
+  return [];
+}
+
+function requestTemplates(request) {
+  return [request.path, ...Object.values(request.query ?? {}).map(String), ...bodyTemplates(request.body)];
+}
+
+function authTemplates(auth) {
+  if (auth.type === "login") return [auth.value, ...requestTemplates(auth.request)];
+  return AUTH_KEYS[auth.type].map((key) => auth[key]).filter(Boolean);
 }
 
 export function validateDefinition(raw, type) {
@@ -225,13 +322,16 @@ export function validateDefinition(raw, type) {
   if (raw.schemaVersion !== SCHEMA_VERSION) fail(`schemaVersion must be ${SCHEMA_VERSION}`);
   if (raw.id !== type) fail(`id "${raw.id}" must match the file name "${type}"`);
 
-  const auth = validateAuth(raw.auth);
+  const auth = validateAuthBlocks(raw.auth);
   const headers = validateHeaders(raw.headers);
+  const options = validateOptions(raw.options);
   const requests = validateRequests(raw.requests);
   const fields = validateFields(raw.fields, Object.keys(requests));
-  if (auth.retryIfEmpty && !requests[auth.retryIfEmpty.source]) {
-    fail("auth.retryIfEmpty.source must name one of the requests");
-  }
+  [auth].flat().forEach((block) => {
+    if (block.retryIfEmpty && !requests[block.retryIfEmpty.source]) {
+      fail("auth.retryIfEmpty.source must name one of the requests");
+    }
+  });
 
   const defaultFields = raw.defaultFields ?? Object.keys(fields).slice(0, 4);
   if (!Array.isArray(defaultFields) || defaultFields.some((id) => !fields[id])) {
@@ -246,16 +346,24 @@ export function validateDefinition(raw, type) {
   // A definition may only template widget options, never the target URL itself.
   const templates = [
     ...Object.values(headers),
-    ...(auth.type === "login"
-      ? [auth.value, auth.request.path, ...Object.values(auth.request.query ?? {})]
-      : AUTH_KEYS[auth.type].map((key) => auth[key]).filter(Boolean)),
-    ...Object.values(requests).flatMap((request) => [request.path, ...Object.values(request.query ?? {})]),
+    ...[auth].flat().flatMap(authTemplates),
+    ...Object.values(requests).flatMap(requestTemplates),
   ];
   if (templates.some((template) => templateOptions(template).includes("url"))) {
     fail('"{url}" must not be used in templates, the service url is always the request base');
   }
 
-  return { schemaVersion: SCHEMA_VERSION, id: type, auth, headers, requests, fields, defaultFields, refreshInterval };
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    id: type,
+    auth,
+    headers,
+    options,
+    requests,
+    fields,
+    defaultFields,
+    refreshInterval,
+  };
 }
 
 // Reads the definition on every call, so edits apply without a restart or rebuild.

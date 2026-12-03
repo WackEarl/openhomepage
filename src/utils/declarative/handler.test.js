@@ -15,7 +15,7 @@ vi.mock("utils/proxy/http", () => ({ httpProxy }));
 vi.mock("./definition", async (importOriginal) => ({ ...(await importOriginal()), loadDefinition }));
 
 import { DefinitionError, validateDefinition } from "./definition";
-import declarativeProxyHandler, { buildRequestUrl, parseBaseUrl } from "./handler";
+import declarativeProxyHandler, { buildRequestUrl, evaluateDefinition, parseBaseUrl } from "./handler";
 import { clearTokenCache } from "./login";
 
 const SECRET = "very-secret-value";
@@ -274,6 +274,139 @@ describe("utils/declarative/handler", () => {
         url: "svc.example (see logs for details)",
       });
       expect(JSON.stringify(res.body)).not.toContain(SECRET);
+    });
+  });
+
+  describe("network errors", () => {
+    it("reports a network error, timeout or refused redirect (HTTP 500 without headers) as 502", async () => {
+      httpProxy.mockImplementation(async () => [500, "application/json", { error: { message: "boom" } }, null]);
+
+      const res = createMockRes();
+      await declarativeProxyHandler(request(), res);
+
+      expect(res.statusCode).toBe(502);
+      expect(res.body.error.message).toContain("network error, timeout or refused redirect");
+    });
+
+    it("keeps a real HTTP 500 of the service as HTTP 500", async () => {
+      httpProxy.mockImplementation(async () => [500, "application/json", Buffer.from("{}"), { server: "x" }]);
+
+      const res = createMockRes();
+      await declarativeProxyHandler(request(), res);
+
+      expect(res.statusCode).toBe(500);
+      expect(res.body.error.message).toBe('Request "stats" returned HTTP 500');
+    });
+  });
+
+  describe("options, conditions and expressions", () => {
+    const calls = () => httpProxy.mock.calls.map(([url, params]) => ({ url, params }));
+
+    const optionDefinition = validateDefinition(
+      {
+        schemaVersion: 1,
+        id: "demo",
+        options: { version: { default: 2, values: [1, 2] } },
+        auth: [
+          { when: { key: true }, type: "bearer", token: "{key}" },
+          { when: { username: true }, type: "basic" },
+        ],
+        requests: {
+          stats: { path: "/api/v{version}/stats" },
+          legacy: { path: "/api/legacy", when: { version: 1 } },
+          list: { path: "/api/list" },
+        },
+        fields: {
+          total: { source: "stats", path: "$.total" },
+          legacy: { source: "legacy", path: "$.n" },
+          up: { source: "list", value: 'count($.items, @.status == "up")' },
+          down: { value: 'count($list.items, @.status != "up")' },
+          share: { value: "round($list.items.length / $stats.total * 100)", format: "percent" },
+          label: { value: '$stats.total + " / " + $list.items.length' },
+        },
+      },
+      "demo",
+    );
+
+    beforeEach(() => {
+      httpProxy.mockImplementation(async (url) => {
+        if (url.endsWith("/stats")) return json({ total: 8 });
+        if (url.endsWith("/legacy")) return json({ n: 5 });
+        return json({ items: [{ status: "up" }, { status: "down" }, { status: "up" }, { status: "up" }] });
+      });
+    });
+
+    it("uses the declared default for a missing option and skips conditional requests", async () => {
+      const { values } = await evaluateDefinition(optionDefinition, { url: "https://svc.example", key: "k" });
+
+      expect(calls().map(({ url }) => url)).toEqual([
+        "https://svc.example/api/v2/stats",
+        "https://svc.example/api/list",
+      ]);
+      expect(values).toEqual({ total: 8, legacy: null, up: 3, down: 1, share: 50, label: "8 / 4" });
+    });
+
+    it("sends the conditional request when the option matches", async () => {
+      const { values } = await evaluateDefinition(optionDefinition, {
+        url: "https://svc.example",
+        key: "k",
+        version: "1",
+      });
+
+      expect(calls().map(({ url }) => url)).toEqual([
+        "https://svc.example/api/v1/stats",
+        "https://svc.example/api/legacy",
+        "https://svc.example/api/list",
+      ]);
+      expect(values.legacy).toBe(5);
+    });
+
+    it("rejects an option value that is not allowed before any request is sent", async () => {
+      await expect(evaluateDefinition(optionDefinition, { url: "https://svc.example", version: 3 })).rejects.toThrow(
+        'widget option "version" must be one of: 1, 2',
+      );
+      expect(httpProxy).not.toHaveBeenCalled();
+    });
+
+    it("selects the first auth block that matches", async () => {
+      await evaluateDefinition(optionDefinition, {
+        url: "https://svc.example",
+        key: "k1",
+        username: "u",
+        password: "p",
+      });
+      expect(calls()[0].params.headers.Authorization).toBe("Bearer k1");
+
+      httpProxy.mockClear();
+      await evaluateDefinition(optionDefinition, { url: "https://svc.example", username: "u", password: "p" });
+      expect(calls()[0].params.headers.Authorization).toBe(`Basic ${Buffer.from("u:p").toString("base64")}`);
+
+      httpProxy.mockClear();
+      await evaluateDefinition(optionDefinition, { url: "https://svc.example" });
+      expect(calls()[0].params.headers.Authorization).toBeUndefined();
+    });
+
+    it("fails the whole widget when a needed request fails and ignores skipped ones", async () => {
+      httpProxy.mockImplementation(async (url) =>
+        url.endsWith("/list") ? [404, "application/json", Buffer.from("{}")] : json({}),
+      );
+      await expect(evaluateDefinition(optionDefinition, { url: "https://svc.example" })).rejects.toMatchObject({
+        status: 404,
+      });
+    });
+
+    it("returns only scalars from expressions", async () => {
+      const exposing = validateDefinition(
+        {
+          schemaVersion: 1,
+          id: "demo",
+          requests: { list: { path: "/api/list" } },
+          fields: { raw: { value: "$.items" }, whole: { value: "$" } },
+        },
+        "demo",
+      );
+      const { values } = await evaluateDefinition(exposing, { url: "https://svc.example" });
+      expect(values).toEqual({ raw: null, whole: null });
     });
   });
 });

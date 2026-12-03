@@ -68,9 +68,11 @@ describe("declarative widgets with the real httpProxy", () => {
 
   it("does not follow redirects, so credentials never reach another host", async () => {
     const url = `http://127.0.0.1:${service.address().port}`;
-    // httpProxy resolves a refused redirect (maxRedirects: 0) as HTTP 500
+    // httpProxy resolves a refused redirect (maxRedirects: 0) as HTTP 500 without response headers,
+    // which is reported as a gateway error instead of an HTTP 500 of the service.
     await expect(evaluateDefinition(definitionFor("/redirect"), { url, key: "k1" })).rejects.toMatchObject({
-      status: 500,
+      status: 502,
+      message: expect.stringContaining("refused redirect"),
     });
     expect(otherRequests).toHaveLength(0);
   });
