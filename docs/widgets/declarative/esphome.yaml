@@ -1,0 +1,18 @@
+schemaVersion: 1
+id: esphome
+auth:
+  - when: { username: true, password: true }
+    type: basic
+  - when: { key: true }
+    type: header
+    name: Cookie
+    value: "authenticated={key}"
+requests:
+  ping: { path: /ping }
+defaultFields: [online, offline, offline_alt, total]
+fields:
+  online: { label: esphome.online, value: "count($, @ == true)", format: number }
+  offline: { label: esphome.offline, value: "count($, @ == false)", format: number }
+  offline_alt: { label: esphome.offline_alt, value: "count($, @ != true)", format: number }
+  unknown: { label: esphome.unknown, value: "count($, @ == null)", format: number }
+  total: { label: esphome.total, value: count($), format: number }

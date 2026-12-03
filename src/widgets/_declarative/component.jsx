@@ -47,6 +47,7 @@ export default function DeclarativeWidget({ service: configuredService }) {
             // Container filters children by "<type>.<field>", so the field prop is required.
             field={`${widget.type}.${id}`}
             label={field.label ?? id}
+            highlightValue={typeof raw === "number" ? raw : undefined}
             value={raw === null || raw === undefined ? "-" : formatValue(t, field, raw)}
           />
         );

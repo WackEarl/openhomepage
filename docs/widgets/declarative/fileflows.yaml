@@ -1,0 +1,23 @@
+schemaVersion: 1
+id: fileflows
+options:
+  version: { default: 1, values: [1, 2] }
+auth:
+  - when: { key: true }
+    type: header
+    name: X-Webhook-Token
+    value: "{key}"
+requests:
+  status: { path: /api/status, when: { version: 1 } }
+  status_v2: { path: /webhook/fenrus, when: { version: 2 } }
+defaultFields: [queue, processing, processed, time]
+defaultFieldsWhen:
+  - when: { version: 2 }
+    fields: [queue, processing, processed, failed]
+fields:
+  queue: { label: fileflows.queue, value: "coalesce($status.queue, $status_v2.Unprocessed)", format: number }
+  processing:
+    { label: fileflows.processing, value: "coalesce($status.processing, $status_v2.Processing)", format: number }
+  processed: { label: fileflows.processed, value: "coalesce($status.processed, $status_v2.Processed)", format: number }
+  failed: { label: fileflows.failed, value: $status_v2.Failed, format: number }
+  time: { label: fileflows.time, value: 'if($status.time.length > 0, $status.time, "0:00")' }

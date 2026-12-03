@@ -8,6 +8,7 @@
 //   sum($.items, @.size)                    also: sum(list), sum(list, expr, filter), avg, min, max
 //   $.used + " / " + $.total                "+" joins as soon as one side is a string
 //   round($.cpu * 100, 1)   coalesce($.a, $.b)   if($.n > 0, $.a / $.n, 0)   number("12")
+//   lower(@.email) == lower({userEmail})    "{name}" is a widget option, null when it is not set
 //
 // Operators: + - * / %  == != < <= > >=  && || !  and parentheses. A missing value (null) makes a
 // calculation null, division by zero too, and a null field is shown as "-".
@@ -30,6 +31,8 @@ const FUNCTIONS = {
   coalesce: { min: 1, max: 8 },
   if: { min: 3, max: 3 },
   number: { min: 1, max: 1 },
+  lower: { min: 1, max: 1 },
+  upper: { min: 1, max: 1 },
 };
 // Functions whose arguments after the first are evaluated once per list item ("@" is the item).
 const ITEM_ARGUMENTS = { count: [1], sum: [1, 2], avg: [1, 2], min: [1, 2], max: [1, 2] };
@@ -89,6 +92,11 @@ function tokenize(text) {
       const { token, end } = readPath(text, index);
       tokens.push(token);
       index = end;
+    } else if (char === "{") {
+      const match = text.slice(index).match(/^\{([A-Za-z_]\w*)\}/);
+      if (!match) throw new ExpressionError('expected a widget option name like "{name}" in expression');
+      tokens.push({ type: "option", name: match[1] });
+      index += match[0].length;
     } else if (/\d/.test(char) || (char === "." && /\d/.test(text[index + 1] ?? ""))) {
       const match = text.slice(index).match(/^(\d+\.?\d*|\.\d+)/);
       tokens.push({ type: "number", value: Number(match[0]) });
@@ -169,6 +177,7 @@ class Parser {
     if (!token) throw new ExpressionError("expression ends unexpectedly");
     this.position += 1;
     if (token.type === "number" || token.type === "string") return { type: "literal", value: token.value };
+    if (token.type === "option") return token;
     if (token.type === "path") {
       if (token.item && this.itemDepth === 0) {
         throw new ExpressionError('"@" can only be used inside the item arguments of count, sum, avg, min and max');
@@ -333,16 +342,26 @@ function call(name, args, context) {
     }
     case "if":
       return evaluate(args[0], context) ? evaluate(args[1], context) : evaluate(args[2], context);
+    case "lower":
+    case "upper": {
+      const value = evaluate(args[0], context);
+      if (value === null || value === undefined || typeof value === "object") return null;
+      return name === "lower" ? String(value).toLowerCase() : String(value).toUpperCase();
+    }
     default:
       return toNumber(evaluate(args[0], context));
   }
 }
 
-// `context`: { sources: { requestName: json }, defaultSource: requestName, item }.
+// `context`: { sources: { requestName: json }, defaultSource: requestName, options, item }.
 export function evaluate(node, context) {
   switch (node.type) {
     case "literal":
       return node.value;
+    case "option": {
+      const value = context.options?.[node.name];
+      return value === undefined || value === "" || typeof value === "object" ? null : value;
+    }
     case "path": {
       const root = node.item ? context.item : context.sources[node.source ?? context.defaultSource];
       return evaluateJsonPath(node.segments, root === undefined ? null : root);

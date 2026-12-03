@@ -68,25 +68,42 @@ export function formatValue(t, mapping, rawValue) {
     value = (value * numerator) / denominator;
   }
 
+  // Optional number of digits, passed to the formatters that support it.
+  const digits = {};
+  if (Number.isInteger(mapping?.decimals)) digits.decimals = mapping.decimals;
+  if (Number.isInteger(mapping?.maximumFractionDigits)) digits.maximumFractionDigits = mapping.maximumFractionDigits;
+
   // Format the value using a known type.
   switch (mapping?.format) {
     case "number":
       value = t("common.number", { value: parseInt(value, 10) });
       break;
     case "float":
-      value = t("common.number", { value });
+      value = t("common.number", { value, ...digits });
       break;
     case "percent":
-      value = t("common.percent", { value });
+      value = t("common.percent", { value, ...digits });
       break;
     case "duration":
       value = t("common.duration", { value });
       break;
     case "bytes":
-      value = t("common.bytes", { value });
+      value = t("common.bytes", { value, ...digits });
+      break;
+    case "bbytes":
+      value = t("common.bbytes", { value, ...digits });
+      break;
+    case "byterate":
+      value = t("common.byterate", { value, ...digits });
+      break;
+    case "bibyterate":
+      value = t("common.bibyterate", { value, ...digits });
+      break;
+    case "ms":
+      value = t("common.ms", { value, style: "unit", unit: "millisecond" });
       break;
     case "bitrate":
-      value = t("common.bitrate", { value });
+      value = t("common.bitrate", { value, ...digits });
       break;
     case "date":
       value = t("common.date", {

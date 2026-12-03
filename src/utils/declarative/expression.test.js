@@ -22,8 +22,8 @@ const SOURCES = {
   other: { value: 3, list: [{ n: 1 }, { n: 2 }] },
 };
 
-function run(expression, sources = SOURCES) {
-  return evaluateExpression(parseExpression(expression), { sources, defaultSource: "main" });
+function run(expression, sources = SOURCES, options = { email: "Me@Example.com", count: 3, empty: "" }) {
+  return evaluateExpression(parseExpression(expression), { sources, defaultSource: "main", options });
 }
 
 describe("declarative/expression", () => {
@@ -139,6 +139,18 @@ describe("declarative/expression", () => {
       expect(run("if($.used > 0, $.total / $.used, 0)")).toBe(2.5);
     });
 
+    it("reads widget options and changes case", () => {
+      expect(run("{count} + 1")).toBe(4);
+      expect(run("{email}")).toBe("Me@Example.com");
+      expect(run("{empty}")).toBeNull();
+      expect(run("{missing}")).toBeNull();
+      expect(run('lower("AbC") + upper("x")')).toBe("abcX");
+      expect(run("lower($.missing)")).toBeNull();
+      expect(run("lower($.items)")).toBeNull();
+      expect(run("count($.items, lower(@.name) == lower({email}))")).toBe(0);
+      expect(run('count($.items, upper(@.name) == upper("A"))')).toBe(1);
+    });
+
     it("compares numbers, strings and literals", () => {
       expect(run("$.total > 9")).toBe(true);
       expect(run('$.name == "nas"')).toBe(true);
@@ -166,6 +178,8 @@ describe("declarative/expression", () => {
       ['"open', "unclosed string"],
       ["1 # 2", 'unexpected "#"'],
       ["a", "unknown function"],
+      ["{", "widget option name"],
+      ["{a b}", "widget option name"],
       ["x".repeat(501), "longer than"],
       [`${"(".repeat(30)}1${")".repeat(30)}`, "nested too deeply"],
     ])("rejects %j", (expression, message) => {

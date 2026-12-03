@@ -41,6 +41,10 @@ describe("widgets/customapi/utils", () => {
     [{ format: "duration" }, 90, "duration:90"],
     [{ format: "bytes", scale: "1024/1" }, 2, "bytes:2048"],
     [{ format: "bitrate", scale: "/8" }, 800, "bitrate:100"],
+    [{ format: "bbytes" }, 5, "bbytes:5"],
+    [{ format: "byterate" }, 6, "byterate:6"],
+    [{ format: "bibyterate" }, 7, "bibyterate:7"],
+    [{ format: "ms" }, 8, "ms:8"],
     [{ format: "date" }, "2026-09-22", "date:2026-09-22"],
     [{ format: "relativeDate" }, "2026-09-22", "relativeDate:2026-09-22"],
     [{ format: "size" }, ["a", "b"], "number:2"],
@@ -67,6 +71,24 @@ describe("widgets/customapi/utils", () => {
     [{ format: "number", prefix: "$", suffix: "USD" }, 10, "$ number:10 USD"],
   ])("formatValue with %j formats %j as %j", (mapping, raw, expected) => {
     expect(formatValue(t, mapping, raw)).toBe(expected);
+  });
+
+  it("passes decimals and maximumFractionDigits to the formatters that support them", () => {
+    const calls = [];
+    const recordingT = (key, options) => {
+      calls.push([key, options]);
+      return "x";
+    };
+    formatValue(recordingT, { format: "bitrate", decimals: 2 }, 5);
+    formatValue(recordingT, { format: "percent", maximumFractionDigits: 1 }, 5);
+    formatValue(recordingT, { format: "float", decimals: 1.5 }, 5);
+    formatValue(recordingT, { format: "number", decimals: 2 }, 5);
+    expect(calls).toEqual([
+      ["common.bitrate", { value: 5, decimals: 2 }],
+      ["common.percent", { value: 5, maximumFractionDigits: 1 }],
+      ["common.number", { value: 5 }],
+      ["common.number", { value: 5 }],
+    ]);
   });
 
   it.each([

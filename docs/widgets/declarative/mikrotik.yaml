@@ -1,0 +1,17 @@
+schemaVersion: 1
+id: mikrotik
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  system: { path: /rest/system/resource }
+  leases: { path: /rest/ip/dhcp-server/lease, query: { .proplist: address } }
+fields:
+  uptime: { label: mikrotik.uptime, source: system, path: $.uptime }
+  cpuLoad: { label: mikrotik.cpuLoad, source: system, path: '$["cpu-load"]', format: percent }
+  memoryUsed:
+    label: mikrotik.memoryUsed
+    source: system
+    value: '100 - ($["free-memory"] / $["total-memory"]) * 100'
+    format: percent
+  numberOfLeases: { label: mikrotik.numberOfLeases, source: leases, value: count($), format: number }

@@ -1,0 +1,15 @@
+schemaVersion: 1
+id: autobrr
+auth:
+  type: header
+  name: X-API-Token
+  value: "{key}"
+requests:
+  stats: { path: /api/release/stats }
+  filters: { path: /api/filters }
+  indexers: { path: /api/release/indexers }
+fields:
+  approvedPushes: { label: autobrr.approvedPushes, source: stats, path: $.push_approved_count, format: number }
+  rejectedPushes: { label: autobrr.rejectedPushes, source: stats, path: $.push_rejected_count, format: number }
+  filters: { label: autobrr.filters, source: filters, path: $.length, format: number }
+  indexers: { label: autobrr.indexers, source: indexers, path: $.length, format: number }

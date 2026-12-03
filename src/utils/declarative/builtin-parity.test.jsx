@@ -1,0 +1,269 @@
+// @vitest-environment jsdom
+
+import { readFileSync, readdirSync } from "fs";
+import path from "path";
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { isReply } from "./parity-helpers";
+
+import createMockRes from "test-utils/create-mock-res";
+import { renderWithProviders } from "test-utils/render-with-providers";
+
+// Parity between built-in code widgets and their YAML definitions in docs/widgets/declarative. Every
+// case in parity-cases/ describes a fake service. The built-in widget runs through the real proxy
+// route (mappings, handlers, map functions) and the real component, the YAML definition runs through
+// the declarative engine and renderer. Both must send the same requests and render the same blocks.
+
+const { httpProxy, getServiceWidget, useWidgetAPI } = vi.hoisted(() => ({
+  httpProxy: vi.fn(),
+  getServiceWidget: vi.fn(),
+  useWidgetAPI: vi.fn(),
+}));
+
+// The shared test setup renders every formatted value as its bare number. Here the translation function also
+// shows the formatting options, so a YAML definition that formats differently (decimals, units, digits) fails.
+vi.mock("next-i18next/pages", () => ({
+  appWithTranslation: (Component) => Component,
+  useTranslation: () => ({
+    i18n: { language: "en" },
+    t: (key, opts) => {
+      if (!key.startsWith("common.")) return key;
+      const { value, ...formatOptions } = opts ?? {};
+      const sorted = Object.fromEntries(Object.entries(formatOptions).sort(([a], [b]) => a.localeCompare(b)));
+      return `${key}(${value}${Object.keys(sorted).length ? `; ${JSON.stringify(sorted)}` : ""})`;
+    },
+  }),
+}));
+
+vi.mock("utils/logger", () => ({ default: () => ({ debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() }) }));
+vi.mock("utils/config/service-helpers", () => ({ default: getServiceWidget }));
+vi.mock("utils/proxy/use-widget-api", () => ({ default: useWidgetAPI }));
+vi.mock("utils/proxy/http", async (importOriginal) => ({ ...(await importOriginal()), httpProxy }));
+
+import cache from "memory-cache";
+
+import { validateDefinition } from "./definition";
+import { evaluateDefinition } from "./handler";
+import { clearTokenCache } from "./login";
+
+import servicesProxy from "pages/api/services/proxy";
+import { loadYaml } from "utils/config/yaml";
+import { formatProxyUrl } from "utils/proxy/api-helpers";
+import DeclarativeWidget from "widgets/_declarative/component";
+import widgets from "widgets/widgets";
+
+const caseModules = import.meta.glob("./parity-cases/*.js", { eager: true });
+const componentLoaders = import.meta.glob("/src/widgets/*/component.jsx");
+const DEFINITIONS = path.join(process.cwd(), "docs/widgets/declarative");
+const OWN_PARITY_TESTS = ["beszel"];
+const IGNORED_HEADERS = ["content-type", "accept", "user-agent", "content-length"];
+
+const cases = Object.values(caseModules).map((module) => module.default);
+
+function normalizeBody(body) {
+  if (body === undefined || body === null || body === "") return null;
+  if (typeof body !== "string") return body;
+  try {
+    return JSON.parse(body);
+  } catch {
+    return body;
+  }
+}
+
+function describeRequest(url, params) {
+  const parsed = new URL(url);
+  const query = [...parsed.searchParams.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const headers = Object.fromEntries(
+    Object.entries(params?.headers ?? {})
+      .map(([name, value]) => [name.toLowerCase(), String(value)])
+      .filter(([name]) => !IGNORED_HEADERS.includes(name))
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
+  return {
+    method: (params?.method ?? "GET").toUpperCase(),
+    url: `${parsed.origin}${parsed.pathname}`,
+    query,
+    body: normalizeBody(params?.body),
+    headers,
+  };
+}
+
+function installUpstream(upstream, requests) {
+  httpProxy.mockImplementation(async (url, params) => {
+    requests.push(describeRequest(url, params));
+    const parsed = new URL(url);
+    const result = await upstream({
+      method: (params?.method ?? "GET").toUpperCase(),
+      path: parsed.pathname,
+      query: Object.fromEntries(parsed.searchParams.entries()),
+      body: normalizeBody(params?.body),
+      headers: params?.headers ?? {},
+    });
+    if (result === undefined) return [404, "application/json", Buffer.from("{}"), {}];
+    const { body, status, headers } = isReply(result) ? result : { body: result, status: 200, headers: {} };
+    return [status, "application/json", Buffer.from(JSON.stringify(body)), headers];
+  });
+}
+
+function uniqueRequests(requests) {
+  const seen = new Map(requests.map((request) => [JSON.stringify(request), request]));
+  return [...seen.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, request]) => request);
+}
+
+function readBlocks(container) {
+  return [...container.querySelectorAll(".service-block")].map((block) => ({
+    label: block.querySelector(".service-block-label")?.textContent,
+    value: block.querySelector(".service-block-value")?.textContent,
+  }));
+}
+
+function serviceFor(type, widgetOptions, fields) {
+  return {
+    widget: {
+      type,
+      service_group: "g",
+      service_name: "s",
+      index: 0,
+      ...widgetOptions,
+      ...(fields ? { fields } : {}),
+    },
+  };
+}
+
+// Calls the real proxy route like the browser would, for one useWidgetAPI(endpoint, params) call.
+async function callProxy(service, endpoint, params) {
+  const url = new URL(formatProxyUrl(service.widget, endpoint, params), "http://homepage.local");
+  const res = createMockRes();
+  await servicesProxy({ method: "GET", query: Object.fromEntries(url.searchParams.entries()), headers: {} }, res);
+  if (res.statusCode >= 400) {
+    throw new Error(`code widget request ${endpoint} failed with HTTP ${res.statusCode}: ${JSON.stringify(res.body)}`);
+  }
+  // the proxy sends raw upstream bytes, the browser parses them as JSON
+  const body = Buffer.isBuffer(res.body) || typeof res.body === "string" ? JSON.parse(res.body.toString()) : res.body;
+  return { data: body, error: body?.error };
+}
+
+async function renderCodeWidget(type, widgetOptions, fieldChunks) {
+  const { default: Component } = await componentLoaders[`/src/widgets/${type}/component.jsx`]();
+  const results = new Map();
+
+  const renderOnce = (service) => {
+    const pending = new Map();
+    useWidgetAPI.mockImplementation((widget, endpoint, params) => {
+      const key = JSON.stringify([endpoint ?? null, params ?? null]);
+      if (endpoint === "") return { data: undefined, error: undefined };
+      if (results.has(key)) return results.get(key);
+      pending.set(key, { endpoint, params });
+      return { data: undefined, error: undefined };
+    });
+    const { container, unmount } = renderWithProviders(<Component service={service} />, {
+      settings: { hideErrors: false },
+    });
+    const blocks = readBlocks(container);
+    unmount();
+    return { blocks, pending };
+  };
+
+  const service = serviceFor(type, widgetOptions);
+  getServiceWidget.mockResolvedValue(service.widget);
+
+  // A component may only request more endpoints once earlier data arrived, so repeat until stable.
+  for (let pass = 0; pass < 6; pass += 1) {
+    const { pending } = renderOnce(service);
+    if (pending.size === 0) break;
+    for (const [key, { endpoint, params }] of pending) {
+      results.set(key, await callProxy(service, endpoint, params));
+    }
+  }
+
+  const output = { default: renderOnce(service).blocks };
+  fieldChunks.forEach((chunk, index) => {
+    const withFields = serviceFor(type, widgetOptions, chunk);
+    getServiceWidget.mockResolvedValue(withFields.widget);
+    output[index] = renderOnce(withFields).blocks;
+  });
+  return output;
+}
+
+function renderYamlWidget(type, widgetOptions, result, fieldChunks) {
+  const renderOnce = (service) => {
+    useWidgetAPI.mockImplementation(() => ({ data: result, error: undefined }));
+    const { container, unmount } = renderWithProviders(<DeclarativeWidget service={service} />, {
+      settings: { hideErrors: false },
+    });
+    const blocks = readBlocks(container);
+    unmount();
+    return blocks;
+  };
+
+  const output = { default: renderOnce(serviceFor(type, widgetOptions)) };
+  fieldChunks.forEach((chunk, index) => {
+    output[index] = renderOnce(serviceFor(type, widgetOptions, chunk));
+  });
+  return output;
+}
+
+function loadDefinition(type) {
+  const file = path.join(DEFINITIONS, `${type}.yaml`);
+  return validateDefinition(loadYaml(readFileSync(file, "utf8")), type);
+}
+
+function chunk(list, size) {
+  return Array.from({ length: Math.ceil(list.length / size) }, (_, index) =>
+    list.slice(index * size, (index + 1) * size),
+  );
+}
+
+describe("built-in widgets and their YAML definitions", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cache.clear();
+    clearTokenCache();
+  });
+
+  it("has exactly one case for every YAML definition of a built-in widget", () => {
+    const withCase = cases.map((entry) => entry.type).sort();
+    expect(new Set(withCase).size).toBe(withCase.length);
+    withCase.forEach((type) => expect(widgets[type], `${type} is not a built-in widget`).toBeTruthy());
+
+    // These examples are not request-for-request copies of the code widget (see beszel-parity.test.js).
+    const definitions = readdirSync(DEFINITIONS)
+      .filter((file) => file.endsWith(".yaml"))
+      .map((file) => file.replace(/\.yaml$/, ""))
+      .filter((type) => widgets[type] && !OWN_PARITY_TESTS.includes(type));
+    expect(withCase).toEqual(definitions.sort());
+  });
+
+  describe.each(cases.map((entry) => [entry.type, entry]))("%s", (type, entry) => {
+    const runs = entry.runs ?? [{ name: "default", widget: entry.widget }];
+
+    it.each(runs.map((run) => [run.name, run]))(
+      "renders the same blocks and sends the same requests (%s)",
+      async (_, run) => {
+        const upstream = run.upstream ?? entry.upstream;
+        const definition = loadDefinition(type);
+        // a run lists the fields the code widget can show for its options, by default all of them
+        const fieldIds = run.fields ?? Object.keys(definition.fields);
+        const chunks = chunk(fieldIds, 4);
+
+        const codeRequests = [];
+        installUpstream(upstream, codeRequests);
+        const codeOutput = await renderCodeWidget(type, run.widget, chunks);
+
+        const yamlRequests = [];
+        installUpstream(upstream, yamlRequests);
+        const result = await evaluateDefinition(definition, { type, ...run.widget });
+        const yamlOutput = renderYamlWidget(type, run.widget, result, chunks);
+
+        expect(codeOutput.default.length, "the code widget rendered no blocks").toBeGreaterThan(0);
+        expect(uniqueRequests(yamlRequests)).toEqual(uniqueRequests(codeRequests));
+        // A case may declare outputs that look different but are the same on screen, with its reason.
+        const normalize = run.normalize ?? entry.normalize ?? ((value) => value);
+        const normalized = (blocks) => blocks.map((block) => ({ ...block, value: normalize(block.value) }));
+        expect(normalized(yamlOutput.default)).toEqual(normalized(codeOutput.default));
+        chunks.forEach((_, index) => expect(normalized(yamlOutput[index])).toEqual(normalized(codeOutput[index])));
+      },
+    );
+  });
+});

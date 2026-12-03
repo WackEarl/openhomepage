@@ -4,7 +4,7 @@ import path from "path";
 import { AUTH_TYPES } from "./auth";
 import { ExpressionError, parseExpression } from "./expression";
 import { parseJsonPath } from "./jsonpath";
-import { templateOptions } from "./template";
+import { matchesWhen, templateOptions } from "./template";
 
 import { CONF_DIR } from "utils/config/config";
 import { loadYaml } from "utils/config/yaml";
@@ -32,6 +32,8 @@ const FORMAT_KEYS = [
   "timeStyle",
   "style",
   "numeric",
+  "decimals",
+  "maximumFractionDigits",
 ];
 
 const TOP_LEVEL_KEYS = [
@@ -43,6 +45,7 @@ const TOP_LEVEL_KEYS = [
   "requests",
   "fields",
   "defaultFields",
+  "defaultFieldsWhen",
   "refreshInterval",
 ];
 const AUTH_KEYS = {
@@ -299,6 +302,23 @@ function validateFields(fields, requestNames) {
   );
 }
 
+// Other default fields for widget options, for widgets whose first fields depend on an option such as
+// a version. The first entry whose condition matches replaces "defaultFields".
+function validateDefaultFieldsWhen(defaultFieldsWhen, fields) {
+  if (defaultFieldsWhen === undefined) return [];
+  if (!Array.isArray(defaultFieldsWhen)) fail("defaultFieldsWhen must be a list");
+  return defaultFieldsWhen.map((entry, index) => {
+    const where = `defaultFieldsWhen[${index}]`;
+    if (!isPlainObject(entry)) fail(`${where} must be an object`);
+    checkKeys(entry, ["when", "fields"], where);
+    const when = validateWhen(entry.when, `${where}.when`);
+    if (!Array.isArray(entry.fields) || entry.fields.some((id) => !fields[id])) {
+      fail(`${where}.fields must list field ids`);
+    }
+    return { when, fields: entry.fields };
+  });
+}
+
 // String leaves of a JSON body, where templates may appear.
 function bodyTemplates(body) {
   if (typeof body === "string") return [body];
@@ -338,6 +358,8 @@ export function validateDefinition(raw, type) {
     fail("defaultFields must list field ids");
   }
 
+  const defaultFieldsWhen = validateDefaultFieldsWhen(raw.defaultFieldsWhen, fields);
+
   const refreshInterval = raw.refreshInterval ?? DEFAULT_REFRESH_INTERVAL;
   if (!Number.isInteger(refreshInterval) || refreshInterval < MIN_REFRESH_INTERVAL) {
     fail(`refreshInterval must be an integer of at least ${MIN_REFRESH_INTERVAL} ms`);
@@ -362,6 +384,7 @@ export function validateDefinition(raw, type) {
     requests,
     fields,
     defaultFields,
+    defaultFieldsWhen,
     refreshInterval,
   };
 }
@@ -382,9 +405,10 @@ export function loadDefinition(type) {
 
 // The public part of a definition that the browser needs to render the widget. Requests, auth and
 // headers stay on the server.
-export function publicSpec(definition) {
+export function publicSpec(definition, options) {
+  const conditional = definition.defaultFieldsWhen.find((entry) => matchesWhen(entry.when, options));
   return {
-    defaultFields: definition.defaultFields,
+    defaultFields: conditional ? conditional.fields : definition.defaultFields,
     refreshInterval: definition.refreshInterval,
     fields: Object.fromEntries(
       Object.entries(definition.fields).map(([id, field]) => [

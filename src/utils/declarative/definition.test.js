@@ -225,6 +225,28 @@ describe("utils/declarative/definition", () => {
       ).toThrow('auth.request must not have "when"');
     });
 
+    it("picks other default fields for matching options", () => {
+      const definition = validateDefinition(
+        withChanges({
+          fields: { total: { path: "$.total" }, failed: { path: "$.failed" }, time: { path: "$.time" } },
+          defaultFields: ["total", "time"],
+          defaultFieldsWhen: [{ when: { version: 2 }, fields: ["total", "failed"] }],
+        }),
+        "demo",
+      );
+      expect(publicSpec(definition, {}).defaultFields).toEqual(["total", "time"]);
+      expect(publicSpec(definition, { version: 1 }).defaultFields).toEqual(["total", "time"]);
+      expect(publicSpec(definition, { version: "2" }).defaultFields).toEqual(["total", "failed"]);
+      expect(publicSpec(validateDefinition(minimal, "demo"), { version: 2 }).defaultFields).toEqual(["total"]);
+
+      const bad = (defaultFieldsWhen) => () => validateDefinition(withChanges({ defaultFieldsWhen }), "demo");
+      expect(bad({})).toThrow("must be a list");
+      expect(bad([1])).toThrow("must be an object");
+      expect(bad([{ fields: ["total"] }])).toThrow("option conditions");
+      expect(bad([{ when: { a: 1 }, fields: ["nope"] }])).toThrow("must list field ids");
+      expect(bad([{ when: { a: 1 }, fields: ["total"], other: 1 }])).toThrow('unknown key "other"');
+    });
+
     it("validates a field expression and its sources", () => {
       const definition = validateDefinition(
         withChanges({

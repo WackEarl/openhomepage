@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: mailcow
+auth: { type: header, name: X-API-Key, value: "{key}" }
+requests:
+  domains: { path: /api/v1/get/domain/all }
+fields:
+  domains: { label: mailcow.domains, value: count($), format: number }
+  mailboxes: { label: mailcow.mailboxes, value: "sum($, @.mboxes_in_domain)", format: number }
+  mails: { label: mailcow.mails, value: "sum($, @.msgs_total)", format: number }
+  storage: { label: mailcow.storage, value: "sum($, @.bytes_total)", format: bytes }

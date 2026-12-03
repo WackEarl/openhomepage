@@ -1,0 +1,15 @@
+schemaVersion: 1
+id: adguard
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  stats: { path: /control/stats }
+fields:
+  queries: { label: adguard.queries, path: $.num_dns_queries, format: number }
+  blocked: { label: adguard.blocked, path: $.num_blocked_filtering, format: number }
+  filtered:
+    label: adguard.filtered
+    value: $.num_replaced_safebrowsing + $.num_replaced_safesearch + $.num_replaced_parental
+    format: number
+  latency: { label: adguard.latency, value: $.avg_processing_time * 1000, format: ms }

@@ -14,7 +14,7 @@ requests:
   chapters: { path: /api/chapters, query: { count: 1 } }
   pages: { path: /api/pages, query: { count: 1 } }
 fields:
-  shelves: { label: bookstack.shelves, source: shelves, path: $.total, format: number }
-  books: { label: bookstack.books, source: books, path: $.total, format: number }
-  chapters: { label: bookstack.chapters, source: chapters, path: $.total, format: number }
-  pages: { label: bookstack.pages, source: pages, path: $.total, format: number }
+  shelves: { label: bookstack.shelves, source: shelves, path: $.total }
+  books: { label: bookstack.books, source: books, path: $.total }
+  chapters: { label: bookstack.chapters, source: chapters, path: $.total }
+  pages: { label: bookstack.pages, source: pages, path: $.total }

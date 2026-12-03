@@ -106,9 +106,9 @@ export function selectAuth(definition, options) {
   return [definition.auth].flat().find((block) => matchesWhen(block.when, options)) ?? { type: "none" };
 }
 
-function evaluateField(field, bySource) {
+function evaluateField(field, bySource, options) {
   if (field.expression) {
-    return evaluateExpression(field.expression, { sources: bySource, defaultSource: field.source });
+    return evaluateExpression(field.expression, { sources: bySource, defaultSource: field.source, options });
   }
   return evaluateJsonPath(parseJsonPath(field.path), bySource[field.source]);
 }
@@ -153,10 +153,10 @@ export async function evaluateDefinition(definition, widgetOptions) {
   const bySource = Object.fromEntries(entries.map(([name], i) => [name, responses[i].json]));
 
   const values = Object.fromEntries(
-    Object.entries(definition.fields).map(([id, field]) => [id, evaluateField(field, bySource)]),
+    Object.entries(definition.fields).map(([id, field]) => [id, evaluateField(field, bySource, options)]),
   );
 
-  return { spec: publicSpec(definition), values };
+  return { spec: publicSpec(definition, options), values };
 }
 
 export default async function declarativeProxyHandler(req, res) {

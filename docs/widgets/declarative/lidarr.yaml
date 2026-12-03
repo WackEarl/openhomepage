@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: lidarr
+requests:
+  wanted: { path: /api/v1/wanted/missing, query: { apikey: "{key}" } }
+  queue: { path: /api/v1/queue/status, query: { apikey: "{key}" } }
+  artists: { path: /api/v1/artist, query: { apikey: "{key}" } }
+fields:
+  wanted: { label: lidarr.wanted, source: wanted, path: $.totalRecords, format: number }
+  queued: { label: lidarr.queued, source: queue, path: $.totalCount, format: number }
+  artists: { label: lidarr.artists, source: artists, path: $.length, format: number }

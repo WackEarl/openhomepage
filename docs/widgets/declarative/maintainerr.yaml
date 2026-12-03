@@ -1,0 +1,24 @@
+schemaVersion: 1
+id: maintainerr
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  metrics: { path: /api/storage-metrics }
+defaultFields: [itemsHandled, episodesHandled, moviesHandled, reclaimable]
+fields:
+  itemsHandled: { label: maintainerr.itemsHandled, value: "coalesce($.cleanupTotals.itemsHandled, 0)", format: number }
+  episodesHandled:
+    { label: maintainerr.episodesHandled, value: "coalesce($.cleanupTotals.episodesHandled, 0)", format: number }
+  moviesHandled:
+    { label: maintainerr.moviesHandled, value: "coalesce($.cleanupTotals.moviesHandled, 0)", format: number }
+  showsHandled: { label: maintainerr.showsHandled, value: "coalesce($.cleanupTotals.showsHandled, 0)", format: number }
+  seasonsHandled:
+    { label: maintainerr.seasonsHandled, value: "coalesce($.cleanupTotals.seasonsHandled, 0)", format: number }
+  reclaimable:
+    { label: maintainerr.reclaimable, value: "coalesce($.collectionSummary.activeSizeBytes, 0)", format: bytes }
+  movieReclaimable:
+    { label: maintainerr.movieReclaimable, value: "coalesce($.collectionSummary.movieSizeBytes, 0)", format: bytes }
+  showReclaimable:
+    { label: maintainerr.showReclaimable, value: "coalesce($.collectionSummary.showSizeBytes, 0)", format: bytes }
+  totalCapacity: { label: maintainerr.totalCapacity, value: "coalesce($.totals.totalSpace, 0)", format: bytes }

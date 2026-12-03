@@ -1,0 +1,16 @@
+schemaVersion: 1
+id: linkwarden
+auth: { type: bearer, token: "{key}" }
+requests:
+  collections: { path: /api/v1/collections }
+  tags: { path: /api/v1/tags }
+fields:
+  links:
+    label: linkwarden.links
+    value: "sum(coalesce($collections.response, $collections), @._count.links)"
+  collections:
+    label: linkwarden.collections
+    value: "count(coalesce($collections.response, $collections))"
+  tags:
+    label: linkwarden.tags
+    value: "count(coalesce($tags.response, $tags.data.tags, $tags))"

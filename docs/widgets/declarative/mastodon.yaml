@@ -1,0 +1,11 @@
+schemaVersion: 1
+id: mastodon
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  instance: { path: /api/v1/instance }
+fields:
+  user_count: { label: mastodon.user_count, path: $.stats.user_count, format: number }
+  status_count: { label: mastodon.status_count, path: $.stats.status_count, format: number }
+  domain_count: { label: mastodon.domain_count, path: $.stats.domain_count, format: number }
