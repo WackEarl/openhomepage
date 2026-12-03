@@ -1,0 +1,26 @@
+schemaVersion: 1
+id: tdarr
+auth:
+  - when: { key: true }
+    type: header
+    name: x-api-key
+    value: "{key}"
+requests:
+  statistics:
+    path: /api/v2/cruddb
+    method: POST
+    body: { data: { collection: StatisticsJSONDB, mode: getById, docID: statistics } }
+fields:
+  queue:
+    label: tdarr.queue
+    value: "number(if($.table1ViewableCount, $.table1ViewableCount, $.table1Count)) + number(if($.table4ViewableCount, $.table4ViewableCount, $.table4Count))"
+    format: number
+  processed:
+    label: tdarr.processed
+    value: "number(if($.table2ViewableCount, $.table2ViewableCount, $.table2Count)) + number(if($.table5ViewableCount, $.table5ViewableCount, $.table5Count))"
+    format: number
+  errored:
+    label: tdarr.errored
+    value: "number(if($.table3ViewableCount, $.table3ViewableCount, $.table3Count)) + number(if($.table6ViewableCount, $.table6ViewableCount, $.table6Count))"
+    format: number
+  saved: { label: tdarr.saved, value: "number($.sizeDiff) * 1000000000", format: bytes }

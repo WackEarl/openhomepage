@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: tandoor
+auth: { type: bearer, token: "{key}" }
+requests:
+  space: { path: /api/space/ }
+  keyword: { path: /api/keyword/ }
+fields:
+  users: { label: tandoor.users, source: space, value: "coalesce($.results[0].user_count, $[0].user_count)" }
+  recipes: { label: tandoor.recipes, source: space, value: "coalesce($.results[0].recipe_count, $[0].recipe_count)" }
+  keywords: { label: tandoor.keywords, source: keyword, path: $.count }

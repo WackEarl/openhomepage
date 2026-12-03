@@ -1,0 +1,11 @@
+schemaVersion: 1
+id: traefik
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  overview: { path: /api/overview }
+fields:
+  routers: { label: traefik.routers, path: $.http.routers.total }
+  services: { label: traefik.services, path: $.http.services.total }
+  middleware: { label: traefik.middleware, path: $.http.middlewares.total }

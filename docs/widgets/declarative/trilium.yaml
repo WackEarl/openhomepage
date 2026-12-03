@@ -1,0 +1,14 @@
+schemaVersion: 1
+id: trilium
+auth: { type: header, name: Authorization, value: "{key}" }
+requests:
+  metrics: { path: /etapi/metrics, query: { format: json } }
+fields:
+  version:
+    label: trilium.version
+    value: 'if($.version.app, "v" + $.version.app, "")'
+    remap:
+      - { value: "", to: trilium.unknown }
+    translateRemap: true
+  notesCount: { label: trilium.notesCount, value: "coalesce($.database.activeNotes, 0)", format: number }
+  dbSize: { label: trilium.dbSize, value: "coalesce($.statistics.databaseSizeBytes, 0)", format: bytes }

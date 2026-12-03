@@ -1,0 +1,12 @@
+schemaVersion: 1
+id: swagdashboard
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  overview: { path: /, query: { stats: true } }
+fields:
+  proxied: { label: swagdashboard.proxied, path: $.proxied }
+  auth: { label: swagdashboard.auth, path: $.auth }
+  outdated: { label: swagdashboard.outdated, path: $.outdated }
+  banned: { label: swagdashboard.banned, path: $.banned }

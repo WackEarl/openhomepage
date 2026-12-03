@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: sparkyfitness
+auth: { type: header, name: X-API-Key, value: "{key}" }
+requests:
+  stats: { path: /api/dashboard/stats }
+fields:
+  eaten: { label: sparkyfitness.eaten, path: $.eaten, format: number }
+  burned: { label: sparkyfitness.burned, path: $.burned, format: number }
+  remaining: { label: sparkyfitness.remaining, path: $.remaining, format: number }
+  steps: { label: sparkyfitness.steps, path: $.steps, format: number }

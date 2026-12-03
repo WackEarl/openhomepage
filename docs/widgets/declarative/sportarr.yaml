@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: sportarr
+requests:
+  wanted: { path: /api/wanted/missing, query: { apikey: "{key}", page: 1, pageSize: 1 } }
+  queue: { path: /api/queue, query: { apikey: "{key}" } }
+  leagues: { path: /api/leagues, query: { apikey: "{key}" } }
+fields:
+  wanted: { label: sportarr.wanted, source: wanted, path: $.totalRecords, format: number }
+  queued: { label: sportarr.queued, source: queue, value: count($), format: number }
+  leagues: { label: sportarr.leagues, source: leagues, value: count($), format: number }
