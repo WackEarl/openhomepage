@@ -1,0 +1,59 @@
+schemaVersion: 1
+id: qui
+auth: { type: header, name: X-API-Key, value: "{key}" }
+requests:
+  torrents: { path: "/api/instances/{instance}/torrents", query: { limit: 1 }, when: { instance: true } }
+  torrents_all: { path: /api/torrents/cross-instance, query: { limit: 1 }, when: { instance: false } }
+defaultFields: [leech, download, seed, upload]
+fields:
+  leech:
+    label: qui.leech
+    value: >-
+      coalesce($torrents.stats.downloading, $torrents_all.stats.downloading) + "/" +
+      if(coalesce($torrents.counts.status, $torrents_all.counts.status),
+      coalesce($torrents.counts.status.all, $torrents_all.counts.status.all) - coalesce($torrents.counts.status.completed, $torrents_all.counts.status.completed),
+      coalesce($torrents.stats.downloading, $torrents_all.stats.downloading))
+    format: fraction
+  download:
+    label: qui.download
+    value: "coalesce($torrents.stats.totalDownloadSpeed, $torrents_all.stats.totalDownloadSpeed)"
+    format: bibyterate
+    decimals: 1
+  seed:
+    label: qui.seed
+    value: >-
+      coalesce($torrents.stats.seeding, $torrents_all.stats.seeding) + "/" +
+      if(coalesce($torrents.counts.status, $torrents_all.counts.status),
+      coalesce($torrents.counts.status.completed, $torrents_all.counts.status.completed),
+      coalesce($torrents.stats.seeding, $torrents_all.stats.seeding))
+    format: fraction
+  upload:
+    label: qui.upload
+    value: "coalesce($torrents.stats.totalUploadSpeed, $torrents_all.stats.totalUploadSpeed)"
+    format: bibyterate
+    decimals: 1
+  total:
+    label: qui.total
+    value: >-
+      if(coalesce($torrents.counts.status, $torrents_all.counts.status),
+      coalesce($torrents.counts.status.all, $torrents_all.counts.status.all),
+      coalesce($torrents.stats.total, $torrents_all.stats.total))
+    format: number
+  errored:
+    label: qui.errored
+    value: >-
+      if(coalesce($torrents.counts.status, $torrents_all.counts.status),
+      coalesce($torrents.counts.status.errored, $torrents_all.counts.status.errored),
+      coalesce($torrents.stats.error, $torrents_all.stats.error))
+    format: number
+  ratio:
+    label: qui.ratio
+    value: "number(coalesce($torrents.serverState.global_ratio, $torrents_all.serverState.global_ratio))"
+    format: float
+    showIf: "coalesce(count($torrents.serverState), count($torrents_all.serverState), -1) >= 0"
+  freeSpace:
+    label: qui.freeSpace
+    value: "coalesce($torrents.serverState.free_space_on_disk, $torrents_all.serverState.free_space_on_disk)"
+    format: bbytes
+    maximumFractionDigits: 1
+    showIf: "coalesce(count($torrents.serverState), count($torrents_all.serverState), -1) >= 0"

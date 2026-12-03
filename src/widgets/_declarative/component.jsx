@@ -34,7 +34,7 @@ export default function DeclarativeWidget({ service: configuredService }) {
   }
 
   const service = withWidgetFields(configuredService, data.spec.defaultFields);
-  const fieldIds = service.widget.fields.filter((id) => data.spec.fields[id]);
+  const fieldIds = service.widget.fields.filter((id) => data.spec.fields[id] && !data.hidden?.includes(id));
 
   return (
     <Container service={service}>

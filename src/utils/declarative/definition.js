@@ -35,6 +35,7 @@ const FORMAT_KEYS = [
   "numeric",
   "decimals",
   "maximumFractionDigits",
+  "binary",
 ];
 
 const TOP_LEVEL_KEYS = [
@@ -61,7 +62,7 @@ const LOGIN_STRING_KEYS = ["header", "value"];
 export const DEFAULT_LOGIN_TTL = 3600;
 export const DEFAULT_RETRY_STATUS = [401, 403];
 const REQUEST_KEYS = ["path", "method", "query", "body", "when"];
-const FIELD_KEYS = ["label", "source", "path", "value", ...FORMAT_KEYS];
+const FIELD_KEYS = ["label", "source", "path", "value", "showIf", ...FORMAT_KEYS];
 
 export class DefinitionError extends Error {}
 
@@ -252,7 +253,7 @@ function validateRequests(requests) {
   );
 }
 
-function validateFieldValue(id, field, requestNames) {
+function validateFieldSource(id, field, requestNames) {
   const where = `fields.${id}`;
   const soleRequest = requestNames.length === 1 ? requestNames[0] : undefined;
   const source = field.source ?? soleRequest;
@@ -288,6 +289,28 @@ function validateFieldValue(id, field, requestNames) {
   return { ...field, source, expression };
 }
 
+// "showIf" is an expression, the field is left out of the widget while it is false or empty.
+function validateFieldValue(id, field, requestNames) {
+  const validated = validateFieldSource(id, field, requestNames);
+  if (field.showIf === undefined) return validated;
+
+  const where = `fields.${id}.showIf`;
+  let showIf;
+  try {
+    showIf = parseExpression(field.showIf);
+  } catch (error) {
+    if (!(error instanceof ExpressionError)) throw error;
+    fail(`${where}: ${error.message}`);
+  }
+  showIf.sources.forEach((name) => {
+    if (!requestNames.includes(name)) fail(`${where}: "$${name}" is not a request name`);
+  });
+  if (showIf.usesDefaultSource && validated.source === undefined) {
+    fail(`${where}: "$" needs "source" because there is more than one request, or use "$name"`);
+  }
+  return { ...validated, showIfExpression: showIf };
+}
+
 function validateFields(fields, requestNames, optionNames) {
   if (!isPlainObject(fields) || Object.keys(fields).length === 0) fail("fields must define at least one field");
 
@@ -308,6 +331,9 @@ function validateFields(fields, requestNames, optionNames) {
           fail(`fields.${id}.${key} must be a whole number from 0 to 20 or an option name in braces`);
         }
       });
+      if (field.binary !== undefined && typeof field.binary !== "boolean") {
+        fail(`fields.${id}.binary must be true or false`);
+      }
       if (field.translateRemap !== undefined && typeof field.translateRemap !== "boolean") {
         fail(`fields.${id}.translateRemap must be true or false`);
       }

@@ -73,6 +73,28 @@ describe("widgets/customapi/utils", () => {
     expect(formatValue(t, mapping, raw)).toBe(expected);
   });
 
+  it.each([
+    ["5/12", "number:5 / number:12"],
+    ["1234/5678", "number:1234 / number:5678"],
+    ["5 / 12", "number:5 / number:12"],
+    ["5/", "5/"],
+    ["a/b", "a/b"],
+    ["1/2/3", "1/2/3"],
+    ["12", "12"],
+  ])("formats %j as the fraction %j", (raw, expected) => {
+    expect(formatValue(t, { format: "fraction" }, raw)).toBe(expected);
+  });
+
+  it("passes binary to the byte formatters", () => {
+    const calls = [];
+    formatValue(
+      (key, options) => calls.push([key, options]),
+      { format: "bytes", binary: true, maximumFractionDigits: 1 },
+      5,
+    );
+    expect(calls).toEqual([["common.bytes", { value: 5, maximumFractionDigits: 1, binary: true }]]);
+  });
+
   it("translates the target of a matching remap rule only with translateRemap", () => {
     const translate = (key) => `translated(${key})`;
     const remap = [{ value: "OL", to: "peanut.online" }];

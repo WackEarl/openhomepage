@@ -64,7 +64,7 @@ describe("utils/declarative/handler", () => {
     );
   });
 
-  it("runs all requests server-side and returns only spec and values", async () => {
+  it("runs all requests server-side and returns only spec, values and hidden fields", async () => {
     const res = createMockRes();
     await declarativeProxyHandler(request(), res);
 
@@ -76,6 +76,7 @@ describe("utils/declarative/handler", () => {
         fields: { total: { label: "Total", format: "number" }, first: {}, version: {}, missing: {} },
       },
       values: { total: 42, first: "n1", version: "1.2.3", missing: null },
+      hidden: [],
     });
     expect(JSON.stringify(res.body)).not.toContain(SECRET);
     expect(JSON.stringify(res.body)).not.toContain("svc.example");
@@ -296,6 +297,41 @@ describe("utils/declarative/handler", () => {
 
       expect(res.statusCode).toBe(500);
       expect(res.body.error.message).toBe('Request "stats" returned HTTP 500');
+    });
+  });
+
+  describe("showIf", () => {
+    const showIfDefinition = validateDefinition(
+      {
+        schemaVersion: 1,
+        id: "demo",
+        requests: { stats: { path: "/api/stats" } },
+        fields: {
+          total: { path: "$.total" },
+          ratio: { path: "$.ratio", showIf: 'coalesce($.ratio, "") != ""' },
+          many: { path: "$.total", showIf: "$.total > 10" },
+        },
+      },
+      "demo",
+    );
+
+    it("lists the fields whose condition is false or empty as hidden", async () => {
+      httpProxy.mockImplementation(async () => json({ total: 5 }));
+      const { values, hidden } = await evaluateDefinition(showIfDefinition, { url: "https://svc.example" });
+      expect(hidden).toEqual(["ratio", "many"]);
+      expect(values.total).toBe(5);
+    });
+
+    it("shows the fields while the condition holds", async () => {
+      httpProxy.mockImplementation(async () => json({ total: 50, ratio: 0 }));
+      const { hidden } = await evaluateDefinition(showIfDefinition, { url: "https://svc.example" });
+      expect(hidden).toEqual([]);
+    });
+
+    it("never sends the condition to the browser", async () => {
+      httpProxy.mockImplementation(async () => json({ total: 50 }));
+      const { spec } = await evaluateDefinition(showIfDefinition, { url: "https://svc.example" });
+      expect(JSON.stringify(spec)).not.toContain("showIf");
     });
   });
 

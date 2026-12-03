@@ -276,6 +276,20 @@ describe("utils/declarative/definition", () => {
       expect(bad({ decimals: "{missing}" })).toThrow('"missing" is not a declared option');
     });
 
+    it("validates showIf like a value expression", () => {
+      const field = (showIf) => () =>
+        validateDefinition(withChanges({ fields: { total: { path: "$.total", showIf } } }), "demo");
+      expect(field("$.total > 1")).not.toThrow();
+      expect(field("$stats.total > 1")).not.toThrow();
+      expect(field("$other.total > 1")).toThrow('"$other" is not a request name');
+      expect(field("1 +")).toThrow("showIf");
+      const twoRequests = {
+        requests: { a: { path: "/a" }, b: { path: "/b" } },
+        fields: { total: { value: "$a.x", showIf: "$.x" } },
+      };
+      expect(() => validateDefinition(withChanges(twoRequests), "demo")).toThrow('"$" needs "source"');
+    });
+
     it("accepts translateRemap only as a boolean", () => {
       const field = (translateRemap) => () =>
         validateDefinition(withChanges({ fields: { total: { path: "$.total", translateRemap } } }), "demo");

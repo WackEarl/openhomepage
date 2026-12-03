@@ -40,4 +40,23 @@ describe("widgets/_declarative/component highlights", () => {
     expect(getByTestId("demo.name").dataset).toMatchObject({ value: "nas", highlight: "undefined" });
     expect(getByTestId("demo.empty").dataset).toMatchObject({ value: "-", highlight: "undefined" });
   });
+
+  it("leaves out the fields the server marks as hidden", () => {
+    useWidgetAPI.mockReturnValue({
+      data: {
+        spec: { defaultFields: ["a", "b", "c"], fields: { a: {}, b: {}, c: {} } },
+        values: { a: 1, b: 2, c: 3 },
+        hidden: ["b"],
+      },
+      error: undefined,
+    });
+
+    const { queryByTestId } = renderWithProviders(<DeclarativeWidget service={{ widget: { type: "demo" } }} />, {
+      settings: {},
+    });
+
+    expect(queryByTestId("demo.a")).not.toBeNull();
+    expect(queryByTestId("demo.b")).toBeNull();
+    expect(queryByTestId("demo.c")).not.toBeNull();
+  });
 });

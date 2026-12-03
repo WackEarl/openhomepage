@@ -156,7 +156,16 @@ export async function evaluateDefinition(definition, widgetOptions) {
     Object.entries(definition.fields).map(([id, field]) => [id, evaluateField(field, bySource, options)]),
   );
 
-  return { spec: publicSpec(definition, options), values };
+  // Fields with a "showIf" that is false or empty are not shown.
+  const hidden = Object.entries(definition.fields)
+    .filter(([, field]) => field.showIfExpression)
+    .filter(([, field]) => {
+      const context = { sources: bySource, defaultSource: field.source, options };
+      return !evaluateExpression(field.showIfExpression, context);
+    })
+    .map(([id]) => id);
+
+  return { spec: publicSpec(definition, options), values, hidden };
 }
 
 export default async function declarativeProxyHandler(req, res) {

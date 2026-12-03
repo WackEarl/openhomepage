@@ -73,6 +73,7 @@ export function formatValue(t, mapping, rawValue) {
   const digits = {};
   if (Number.isInteger(mapping?.decimals)) digits.decimals = mapping.decimals;
   if (Number.isInteger(mapping?.maximumFractionDigits)) digits.maximumFractionDigits = mapping.maximumFractionDigits;
+  if (mapping?.binary === true) digits.binary = true;
 
   // Format the value using a known type.
   switch (mapping?.format) {
@@ -85,6 +86,14 @@ export function formatValue(t, mapping, rawValue) {
     case "percent":
       value = t("common.percent", { value, ...digits });
       break;
+    case "fraction": {
+      // Two numbers written as "12/345" are shown as "12 / 345", each formatted as a number.
+      const parts = String(value).split("/");
+      if (parts.length === 2 && parts.every((part) => part.trim() !== "" && Number.isFinite(Number(part)))) {
+        value = parts.map((part) => t("common.number", { value: Number(part) })).join(" / ");
+      }
+      break;
+    }
     case "duration":
       value = t("common.duration", { value });
       break;

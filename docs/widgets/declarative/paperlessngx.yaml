@@ -1,0 +1,12 @@
+schemaVersion: 1
+id: paperlessngx
+auth: { type: header, name: Authorization, value: "Token {key}" }
+requests:
+  statistics: { path: /api/statistics/, query: { format: json } }
+fields:
+  inbox:
+    label: paperlessngx.inbox
+    path: $.documents_inbox
+    # The built-in widget leaves the block out when the API does not send the inbox count.
+    showIf: 'coalesce($.documents_inbox, "") != ""'
+  total: { label: paperlessngx.total, path: $.documents_total }
