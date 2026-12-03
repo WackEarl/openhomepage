@@ -288,7 +288,7 @@ function validateFieldValue(id, field, requestNames) {
   return { ...field, source, expression };
 }
 
-function validateFields(fields, requestNames) {
+function validateFields(fields, requestNames, optionNames) {
   if (!isPlainObject(fields) || Object.keys(fields).length === 0) fail("fields must define at least one field");
 
   return Object.fromEntries(
@@ -298,6 +298,16 @@ function validateFields(fields, requestNames) {
       checkKeys(field, FIELD_KEYS, `fields.${id}`);
       if (field.label !== undefined) checkString(field.label, `fields.${id}.label`);
       if (field.remap !== undefined && !Array.isArray(field.remap)) fail(`fields.${id}.remap must be a list`);
+      ["decimals", "maximumFractionDigits"].forEach((key) => {
+        const value = field[key];
+        if (value === undefined) return;
+        const reference = typeof value === "string" ? OPTION_REFERENCE.exec(value) : null;
+        if (reference) {
+          if (!optionNames.includes(reference[1])) fail(`fields.${id}.${key}: "${reference[1]}" is not a declared option`);
+        } else if (!Number.isInteger(value) || value < 0 || value > 20) {
+          fail(`fields.${id}.${key} must be a whole number from 0 to 20 or an option name in braces`);
+        }
+      });
       if (field.translateRemap !== undefined && typeof field.translateRemap !== "boolean") {
         fail(`fields.${id}.translateRemap must be true or false`);
       }
@@ -350,7 +360,7 @@ export function validateDefinition(raw, type) {
   const headers = validateHeaders(raw.headers);
   const options = validateOptions(raw.options);
   const requests = validateRequests(raw.requests);
-  const fields = validateFields(raw.fields, Object.keys(requests));
+  const fields = validateFields(raw.fields, Object.keys(requests), Object.keys(options));
   [auth].flat().forEach((block) => {
     if (block.retryIfEmpty && !requests[block.retryIfEmpty.source]) {
       fail("auth.retryIfEmpty.source must name one of the requests");
@@ -407,6 +417,22 @@ export function loadDefinition(type) {
   return validateDefinition(raw, type);
 }
 
+const OPTION_REFERENCE = /^\{([A-Za-z_]\w*)\}$/;
+
+// "decimals" and "maximumFractionDigits" are a number or the name of an option in braces. Here an option
+// becomes its number: a missing, negative or invalid value means no digits, like the built-in widgets do.
+function publicField(field, options) {
+  const entries = Object.entries(field).filter(([key]) => key === "label" || FORMAT_KEYS.includes(key));
+  return Object.fromEntries(
+    entries.map(([key, value]) => {
+      const reference = ["decimals", "maximumFractionDigits"].includes(key) && OPTION_REFERENCE.exec(String(value));
+      if (!reference) return [key, value];
+      const number = Number(options?.[reference[1]]);
+      return [key, Number.isInteger(number) && number >= 0 && number <= 20 ? number : 0];
+    }),
+  );
+}
+
 // The public part of a definition that the browser needs to render the widget. Requests, auth and
 // headers stay on the server.
 export function publicSpec(definition, options) {
@@ -417,7 +443,7 @@ export function publicSpec(definition, options) {
     fields: Object.fromEntries(
       Object.entries(definition.fields).map(([id, field]) => [
         id,
-        Object.fromEntries(Object.entries(field).filter(([key]) => key === "label" || FORMAT_KEYS.includes(key))),
+        publicField(field, options),
       ]),
     ),
   };

@@ -1,0 +1,24 @@
+schemaVersion: 1
+id: speedtest
+options:
+  version: { default: 1, values: [1, 2] }
+  bitratePrecision: { default: 0 }
+auth:
+  - when: { key: true }
+    type: bearer
+    token: "{key}"
+requests:
+  latest: { path: /api/speedtest/latest, when: { version: 1 } }
+  latest_v2: { path: /api/v1/results/latest, when: { version: 2 } }
+fields:
+  download:
+    label: speedtest.download
+    value: "if({version} == 2, $latest_v2.data.download * 8, $latest.data.download * 1000000)"
+    format: bitrate
+    decimals: "{bitratePrecision}"
+  upload:
+    label: speedtest.upload
+    value: "if({version} == 2, $latest_v2.data.upload * 8, $latest.data.upload * 1000000)"
+    format: bitrate
+    decimals: "{bitratePrecision}"
+  ping: { label: speedtest.ping, value: "coalesce($latest.data.ping, $latest_v2.data.ping)", format: ms }

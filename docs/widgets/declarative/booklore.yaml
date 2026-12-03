@@ -1,0 +1,21 @@
+schemaVersion: 1
+id: booklore
+auth:
+  type: login
+  request:
+    path: /api/v1/auth/login
+    body: { username: "{username}", password: "{password}" }
+  token: $.accessToken
+  value: "Bearer {token}"
+  ttl: 35000
+  retryStatus: [401, 403]
+requests:
+  libraries: { path: /api/v1/libraries }
+  books: { path: /api/v1/books }
+fields:
+  libraries: { label: booklore.libraries, source: libraries, value: count($), format: number }
+  books: { label: booklore.books, source: books, value: count($), format: number }
+  reading:
+    { label: booklore.reading, source: books, value: 'count($, upper(@.readStatus) == "READING")', format: number }
+  finished:
+    { label: booklore.finished, source: books, value: 'count($, upper(@.readStatus) == "READ")', format: number }

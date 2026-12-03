@@ -247,6 +247,42 @@ describe("utils/declarative/definition", () => {
       expect(bad([{ when: { a: 1 }, fields: ["total"], other: 1 }])).toThrow('unknown key "other"');
     });
 
+    it("takes decimals from a number or from an option", () => {
+      const definition = validateDefinition(
+        withChanges({
+          options: { precision: { default: 0 } },
+          fields: {
+            fixed: { path: "$.a", format: "bitrate", decimals: 2 },
+            chosen: { path: "$.b", format: "bitrate", decimals: "{precision}" },
+            digits: { path: "$.c", format: "percent", maximumFractionDigits: "{precision}" },
+          },
+        }),
+        "demo",
+      );
+      const decimals = (options) => publicSpec(definition, options).fields.chosen.decimals;
+      expect(publicSpec(definition, {}).fields.fixed.decimals).toBe(2);
+      expect(decimals({ precision: 3 })).toBe(3);
+      expect(decimals({ precision: "4" })).toBe(4);
+      expect(decimals({})).toBe(0);
+      expect(decimals({ precision: -1 })).toBe(0);
+      expect(decimals({ precision: 1.5 })).toBe(0);
+      expect(decimals({ precision: 99 })).toBe(0);
+      expect(publicSpec(definition, { precision: 1 }).fields.digits.maximumFractionDigits).toBe(1);
+
+      const bad = (field) => () =>
+        validateDefinition(withChanges({ fields: { total: { path: "$.total", ...field } } }), "demo");
+      expect(bad({ decimals: -1 })).toThrow("whole number from 0 to 20");
+      expect(bad({ decimals: "two" })).toThrow("whole number from 0 to 20");
+      expect(bad({ decimals: "{missing}" })).toThrow('"missing" is not a declared option');
+    });
+
+    it("accepts translateRemap only as a boolean", () => {
+      const field = (translateRemap) => () =>
+        validateDefinition(withChanges({ fields: { total: { path: "$.total", translateRemap } } }), "demo");
+      expect(field(true)).not.toThrow();
+      expect(field("yes")).toThrow("translateRemap must be true or false");
+    });
+
     it("validates a field expression and its sources", () => {
       const definition = validateDefinition(
         withChanges({
