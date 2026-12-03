@@ -151,6 +151,45 @@ describe("declarative/expression", () => {
       expect(run('count($.items, upper(@.name) == upper("A"))')).toBe(1);
     });
 
+    it("reads the current time, parses timestamps and checks containment", () => {
+      const before = Date.now();
+      expect(run("now()")).toBeGreaterThanOrEqual(before);
+      expect(run("now()")).toBeLessThanOrEqual(Date.now());
+      expect(run('timestamp("2026-01-01T00:00:00Z")')).toBe(Date.UTC(2026, 0, 1));
+      expect(run("timestamp(1700000000000)")).toBe(1700000000000);
+      expect(run('timestamp("not a date")')).toBeNull();
+      expect(run('contains("hello world", "lo w")')).toBe(true);
+      expect(run('contains("hello", "x")')).toBe(false);
+      expect(run('contains($.items, "x")')).toBe(false);
+    });
+
+    it("picks the value of the first matching list item and collects nested lists", () => {
+      expect(run('pick($.items, @.status == "down", @.name)')).toBe("b");
+      expect(run('pick($.items, @.status == "missing", @.name)')).toBeNull();
+      expect(run("pick($.missing, true, @)")).toBeNull();
+      const sources = { main: { groups: [{ ids: [1, 2] }, { ids: [3] }, { ids: "no list" }] } };
+      expect(run("count(collect($.groups, @.ids))", sources)).toBe(3);
+    });
+
+    it("capitalizes text and joins lists", () => {
+      expect(run('capitalize("hello")')).toBe("Hello");
+      expect(run("capitalize($.missing)")).toBeNull();
+      const sources = { main: { tags: ["a", "b", "c"] } };
+      expect(run('join($.tags, ", ")', sources)).toBe("a, b, c");
+      expect(run('join($.name, ", ")')).toBeNull();
+    });
+
+    it("reads response headers of a named request", () => {
+      const context = {
+        sources: SOURCES,
+        defaultSource: "main",
+        options: {},
+        headers: { main: { "x-total-count": "42" } },
+      };
+      expect(evaluateExpression(parseExpression('header("main", "X-Total-Count")'), context)).toBe("42");
+      expect(evaluateExpression(parseExpression('header("main", "missing")'), context)).toBeNull();
+    });
+
     it("compares numbers, strings and literals", () => {
       expect(run("$.total > 9")).toBe(true);
       expect(run('$.name == "nas"')).toBe(true);

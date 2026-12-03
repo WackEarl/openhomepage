@@ -131,4 +131,13 @@ describe("widgets/customapi/utils", () => {
   ])("getColor %s for %s is %j", (color, field, expected) => {
     expect(getColor({ additionalField: { field, color } }, data)).toBe(expected);
   });
+
+  it("does not format a remapped value and appends a translated suffix", () => {
+    const translate = (key, options) => (options?.value !== undefined ? `${key}(${options.value})` : `t(${key})`);
+    const remap = [{ value: "none", to: "widget.none" }];
+    expect(formatValue(translate, { remap, translateRemap: true, format: "date" }, "none")).toBe("t(widget.none)");
+    expect(formatValue(translate, { format: "number", suffixKey: "evcc.kilowatt" }, 5)).toBe(
+      "common.number(5) t(evcc.kilowatt)",
+    );
+  });
 });

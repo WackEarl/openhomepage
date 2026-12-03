@@ -28,6 +28,7 @@ const FORMAT_KEYS = [
   "translateRemap",
   "prefix",
   "suffix",
+  "suffixKey",
   "locale",
   "dateStyle",
   "timeStyle",
@@ -49,6 +50,7 @@ const TOP_LEVEL_KEYS = [
   "defaultFields",
   "defaultFieldsWhen",
   "refreshInterval",
+  "allowedHosts",
 ];
 const AUTH_KEYS = {
   none: [],
@@ -61,7 +63,7 @@ const OPTION_NAME_PATTERN = /^[A-Za-z_]\w*$/;
 const LOGIN_STRING_KEYS = ["header", "value"];
 export const DEFAULT_LOGIN_TTL = 3600;
 export const DEFAULT_RETRY_STATUS = [401, 403];
-const REQUEST_KEYS = ["path", "method", "query", "body", "when"];
+const REQUEST_KEYS = ["path", "method", "query", "body", "when", "host"];
 const FIELD_KEYS = ["label", "source", "path", "value", "showIf", ...FORMAT_KEYS];
 
 export class DefinitionError extends Error {}
@@ -113,6 +115,36 @@ function validatePath(requestPath, where) {
   }
 }
 
+// A fixed host is an https origin written out in the definition: "https://host" with an optional port,
+// no path, no credentials, no query. It is never built from widget options.
+function parseFixedHost(value, where) {
+  checkString(value, where);
+  if (templateOptions(value).length > 0) fail(`${where} must not contain placeholders`);
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    fail(`${where} must be an https origin like "https://api.example.com"`);
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    (url.pathname !== "/" && url.pathname !== "") ||
+    url.search ||
+    url.hash
+  ) {
+    fail(`${where} must be an https origin like "https://api.example.com"`);
+  }
+  return url.origin;
+}
+
+function validateAllowedHosts(allowedHosts) {
+  if (allowedHosts === undefined) return [];
+  if (!Array.isArray(allowedHosts) || allowedHosts.length === 0) fail("allowedHosts must be a non-empty list");
+  return allowedHosts.map((host, index) => parseFixedHost(host, `allowedHosts[${index}]`));
+}
+
 function validateWhen(when, where) {
   if (!isPlainObject(when) || Object.keys(when).length === 0) fail(`${where} must be an object of option conditions`);
   Object.entries(when).forEach(([name, expected]) => {
@@ -149,20 +181,20 @@ function validateOptions(options) {
 
 // "auth" is one block, or a list of blocks that each have a "when" condition on widget options. The
 // first block whose condition matches is used (see selectAuth in handler.js).
-function validateAuthBlocks(auth) {
-  if (!Array.isArray(auth)) return validateAuth(auth, "auth");
+function validateAuthBlocks(auth, allowedHosts) {
+  if (!Array.isArray(auth)) return validateAuth(auth, "auth", allowedHosts);
   if (auth.length === 0) fail("auth must not be an empty list");
-  return auth.map((block, index) => validateAuth(block, `auth[${index}]`));
+  return auth.map((block, index) => validateAuth(block, `auth[${index}]`, allowedHosts));
 }
 
-function validateAuth(auth, where) {
+function validateAuth(auth, where, allowedHosts) {
   if (auth === undefined) return { type: "none" };
   if (!isPlainObject(auth)) fail(`${where} must be an object`);
   const type = auth.type ?? "none";
   if (!AUTH_TYPES.includes(type)) fail(`${where}.type must be one of ${AUTH_TYPES.join(", ")}`);
   checkKeys(auth, ["type", "when", ...AUTH_KEYS[type]], where);
   const when = auth.when === undefined ? undefined : validateWhen(auth.when, `${where}.when`);
-  if (type === "login") return { ...validateLogin(auth), when };
+  if (type === "login") return { ...validateLogin(auth, allowedHosts), when };
   if (type === "header") {
     checkString(auth.name, `${where}.name`);
     if (!HEADER_NAME_PATTERN.test(auth.name)) fail(`${where}.name is not a valid header name`);
@@ -184,28 +216,34 @@ function validateHeaders(headers) {
   return headers;
 }
 
-function validateRequest(request, where, defaultMethod = "GET") {
+function validateRequest(request, where, defaultMethod = "GET", allowedHosts = []) {
   if (!isPlainObject(request)) fail(`${where} must be an object`);
   checkKeys(request, REQUEST_KEYS, where);
   validatePath(request.path, `${where}.path`);
+  let host;
+  if (request.host !== undefined) {
+    host = parseFixedHost(request.host, `${where}.host`);
+    if (!allowedHosts.includes(host)) fail(`${where}.host must be listed in allowedHosts`);
+  }
   const method = (request.method ?? defaultMethod).toUpperCase();
   if (!METHODS.includes(method)) fail(`${where}.method must be GET or POST`);
   if (request.query !== undefined) {
     if (!isPlainObject(request.query)) fail(`${where}.query must be an object`);
     Object.entries(request.query).forEach(([key, value]) => {
-      if (!["string", "number", "boolean"].includes(typeof value)) {
-        fail(`${where}.query.${key} must be a string, number or boolean`);
+      const values = Array.isArray(value) ? value : [value];
+      if (values.length === 0 || !values.every((item) => ["string", "number", "boolean"].includes(typeof item))) {
+        fail(`${where}.query.${key} must be a string, number or boolean, or a list of them`);
       }
     });
   }
   if (request.body !== undefined && method !== "POST") fail(`${where}.body needs method POST`);
   const when = request.when === undefined ? undefined : validateWhen(request.when, `${where}.when`);
-  return { ...request, method, when };
+  return { ...request, method, when, ...(host ? { host } : {}) };
 }
 
-function validateLogin(auth) {
+function validateLogin(auth, allowedHosts) {
   if (auth.request === undefined) fail("auth.request is required for login");
-  const request = validateRequest(auth.request, "auth.request", "POST");
+  const request = validateRequest(auth.request, "auth.request", "POST", allowedHosts);
   if (request.when !== undefined) fail('auth.request must not have "when"');
   const token = auth.token ?? "$.token";
   try {
@@ -241,14 +279,14 @@ function validateLogin(auth) {
   return { type: "login", request, token, header, value, ttl, retryStatus, retryIfEmpty };
 }
 
-function validateRequests(requests) {
+function validateRequests(requests, allowedHosts) {
   if (!isPlainObject(requests) || Object.keys(requests).length === 0) fail("requests must define at least one request");
   if (Object.keys(requests).length > MAX_REQUESTS) fail(`requests must not define more than ${MAX_REQUESTS} requests`);
 
   return Object.fromEntries(
     Object.entries(requests).map(([name, request]) => {
       if (!NAME_PATTERN.test(name)) fail(`request name "${name}" is invalid`);
-      return [name, validateRequest(request, `requests.${name}`)];
+      return [name, validateRequest(request, `requests.${name}`, "GET", allowedHosts)];
     }),
   );
 }
@@ -383,10 +421,11 @@ export function validateDefinition(raw, type) {
   if (raw.schemaVersion !== SCHEMA_VERSION) fail(`schemaVersion must be ${SCHEMA_VERSION}`);
   if (raw.id !== type) fail(`id "${raw.id}" must match the file name "${type}"`);
 
-  const auth = validateAuthBlocks(raw.auth);
+  const allowedHosts = validateAllowedHosts(raw.allowedHosts);
+  const auth = validateAuthBlocks(raw.auth, allowedHosts);
   const headers = validateHeaders(raw.headers);
   const options = validateOptions(raw.options);
-  const requests = validateRequests(raw.requests);
+  const requests = validateRequests(raw.requests, allowedHosts);
   const fields = validateFields(raw.fields, Object.keys(requests), Object.keys(options));
   [auth].flat().forEach((block) => {
     if (block.retryIfEmpty && !requests[block.retryIfEmpty.source]) {
@@ -427,6 +466,7 @@ export function validateDefinition(raw, type) {
     defaultFields,
     defaultFieldsWhen,
     refreshInterval,
+    allowedHosts,
   };
 }
 

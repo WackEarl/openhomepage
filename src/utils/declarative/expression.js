@@ -33,9 +33,25 @@ const FUNCTIONS = {
   number: { min: 1, max: 1 },
   lower: { min: 1, max: 1 },
   upper: { min: 1, max: 1 },
+  now: { min: 0, max: 0 },
+  timestamp: { min: 1, max: 1 },
+  contains: { min: 2, max: 2 },
+  pick: { min: 3, max: 3 },
+  header: { min: 2, max: 2 },
+  collect: { min: 2, max: 2 },
+  capitalize: { min: 1, max: 1 },
+  join: { min: 2, max: 2 },
 };
 // Functions whose arguments after the first are evaluated once per list item ("@" is the item).
-const ITEM_ARGUMENTS = { count: [1], sum: [1, 2], avg: [1, 2], min: [1, 2], max: [1, 2] };
+const ITEM_ARGUMENTS = {
+  count: [1],
+  sum: [1, 2],
+  avg: [1, 2],
+  min: [1, 2],
+  max: [1, 2],
+  pick: [1, 2],
+  collect: [1],
+};
 
 // Reads a JSON path like "$.a[0]["b c"]" starting at `start`; the path may begin with "$name" or "@".
 function readPath(text, start) {
@@ -348,6 +364,62 @@ function call(name, args, context) {
       if (value === null || value === undefined || typeof value === "object") return null;
       return name === "lower" ? String(value).toLowerCase() : String(value).toUpperCase();
     }
+    case "header": {
+      // header("request", "x-total-count"): a response header of a request, for APIs that put counts in headers.
+      const source = args[0].type === "literal" ? args[0].value : null;
+      const name = args[1].type === "literal" ? args[1].value : null;
+      if (typeof source !== "string" || typeof name !== "string") return null;
+      const headers = context.headers?.[source];
+      const value = headers?.[name.toLowerCase()];
+      return value === undefined || value === null ? null : String(value);
+    }
+    case "capitalize": {
+      const value = evaluate(args[0], context);
+      if (typeof value !== "string" || value.length === 0) return value ?? null;
+      return value.charAt(0).toUpperCase() + value.slice(1);
+    }
+    case "collect": {
+      // collect(list, @.nested): the nested lists of all items joined into one list.
+      const items = listItems(evaluate(args[0], context));
+      if (items === null) return null;
+      return items.flatMap((item) => {
+        const nested = evaluate(args[1], { ...context, item });
+        return Array.isArray(nested) ? nested : [];
+      });
+    }
+    case "join": {
+      // join(list, ", "): the items of a list as text, separated by the given string.
+      const items = evaluate(args[0], context);
+      if (!Array.isArray(items)) return null;
+      const separator = evaluate(args[1], context);
+      return items
+        .map((item) => (item === null || item === undefined ? "" : String(item)))
+        .join(String(separator ?? ""));
+    }
+    case "now":
+      // Milliseconds since the epoch, for widgets that compare dates with the current time.
+      return Date.now();
+    case "timestamp": {
+      const value = evaluate(args[0], context);
+      if (typeof value === "number") return Number.isFinite(value) ? value : null;
+      if (typeof value !== "string" || value.trim() === "") return null;
+      const parsed = Date.parse(value);
+      return Number.isNaN(parsed) ? null : parsed;
+    }
+    case "contains": {
+      const haystack = evaluate(args[0], context);
+      const needle = evaluate(args[1], context);
+      if (typeof haystack === "string") return typeof needle === "string" && haystack.includes(needle);
+      if (Array.isArray(haystack)) return haystack.includes(needle);
+      return false;
+    }
+    case "pick": {
+      // The "value" expression of the first list item that matches the filter, null if none matches.
+      const items = listItems(evaluate(args[0], context));
+      if (items === null) return null;
+      const match = items.find((item) => evaluate(args[1], { ...context, item }));
+      return match === undefined ? null : evaluate(args[2], { ...context, item: match });
+    }
     default:
       return toNumber(evaluate(args[0], context));
   }
@@ -364,7 +436,7 @@ export function evaluate(node, context) {
     }
     case "path": {
       const root = node.item ? context.item : context.sources[node.source ?? context.defaultSource];
-      return evaluateJsonPath(node.segments, root === undefined ? null : root);
+      return evaluateJsonPath(node.segments, root === undefined ? null : root, context.options);
     }
     case "unary": {
       const value = evaluate(node.operand, context);

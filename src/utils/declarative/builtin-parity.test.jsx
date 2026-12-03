@@ -155,7 +155,7 @@ async function renderCodeWidget(type, widgetOptions, fieldChunks) {
     const pending = new Map();
     useWidgetAPI.mockImplementation((widget, endpoint, params) => {
       const key = JSON.stringify([endpoint ?? null, params ?? null]);
-      if (endpoint === "") return { data: undefined, error: undefined };
+      if (endpoint === "" || endpoint === null) return { data: undefined, error: undefined };
       if (results.has(key)) return results.get(key);
       pending.set(key, { endpoint, params });
       return { data: undefined, error: undefined };
@@ -171,21 +171,23 @@ async function renderCodeWidget(type, widgetOptions, fieldChunks) {
   const service = serviceFor(type, widgetOptions);
   getServiceWidget.mockResolvedValue(service.widget);
 
-  // A component may only request more endpoints once earlier data arrived, so repeat until stable.
-  for (let pass = 0; pass < 6; pass += 1) {
-    const { pending } = renderOnce(service);
-    if (pending.size === 0) break;
-    for (const [key, { endpoint, params }] of pending) {
-      results.set(key, await callProxy(service, endpoint, params));
+  const settle = async (currentService) => {
+    for (let pass = 0; pass < 6; pass += 1) {
+      const { pending } = renderOnce(currentService);
+      if (pending.size === 0) break;
+      for (const [key, { endpoint, params }] of pending) {
+        results.set(key, await callProxy(currentService, endpoint, params));
+      }
     }
-  }
+    return renderOnce(currentService).blocks;
+  };
 
-  const output = { default: renderOnce(service).blocks };
-  fieldChunks.forEach((chunk, index) => {
+  const output = { default: await settle(service) };
+  for (const [index, chunk] of fieldChunks.entries()) {
     const withFields = serviceFor(type, widgetOptions, chunk);
     getServiceWidget.mockResolvedValue(withFields.widget);
-    output[index] = renderOnce(withFields).blocks;
-  });
+    output[index] = await settle(withFields);
+  }
   return output;
 }
 
@@ -238,6 +240,19 @@ describe("built-in widgets and their YAML definitions", () => {
     expect(withCase).toEqual(definitions.sort());
   });
 
+  it("gives a reason for every declared deviation", () => {
+    cases.forEach((entry) => {
+      const deviations = entry.deviations;
+      if (!deviations) return;
+      if (deviations.extraRequests) {
+        expect(typeof deviations.extraRequests, `${entry.type}: extraRequests needs a reason`).toBe("string");
+      }
+      Object.entries(deviations.blocks ?? {}).forEach(([label, rule]) => {
+        expect(typeof rule.reason, `${entry.type}: deviation of block "${label}" needs a reason`).toBe("string");
+      });
+    });
+  });
+
   describe.each(cases.map((entry) => [entry.type, entry]))("%s", (type, entry) => {
     const runs = entry.runs ?? [{ name: "default", widget: entry.widget }];
 
@@ -260,10 +275,29 @@ describe("built-in widgets and their YAML definitions", () => {
         const yamlOutput = renderYamlWidget(type, run.widget, result, chunks);
 
         expect(codeOutput.default.length, "the code widget rendered no blocks").toBeGreaterThan(0);
-        expect(uniqueRequests(yamlRequests)).toEqual(uniqueRequests(codeRequests));
+        // A case may declare that the definition sends requests the code widget only sends for some
+        // selected fields. Then the code widget's requests must be among the definition's requests.
+        const deviations = entry.deviations ?? {};
+        if (deviations.extraRequests) {
+          const yamlKeys = uniqueRequests(yamlRequests).map((request) => JSON.stringify(request));
+          uniqueRequests(codeRequests).forEach((request) =>
+            expect(yamlKeys, `code widget request ${request.method} ${request.url} is missing`).toContain(
+              JSON.stringify(request),
+            ),
+          );
+        } else {
+          expect(uniqueRequests(yamlRequests)).toEqual(uniqueRequests(codeRequests));
+        }
         // A case may declare outputs that look different but are the same on screen, with its reason.
         const normalize = run.normalize ?? entry.normalize ?? ((value) => value);
-        const normalized = (blocks) => blocks.map((block) => ({ ...block, value: normalize(block.value) }));
+        // Tolerated differences of single blocks, each with a reason (see deviations.blocks).
+        const blockRules = deviations.blocks ?? {};
+        const normalized = (blocks) =>
+          blocks.map((block) => {
+            const rule = blockRules[block.label];
+            if (rule?.ignoreValue) return { ...block, value: "<tolerated>" };
+            return { ...block, value: rule?.normalize ? rule.normalize(block.value) : normalize(block.value) };
+          });
         expect(normalized(yamlOutput.default)).toEqual(normalized(codeOutput.default));
         chunks.forEach((_, index) => expect(normalized(yamlOutput[index])).toEqual(normalized(codeOutput[index])));
       },

@@ -43,14 +43,26 @@ export function parseBaseUrl(rawUrl) {
 }
 
 // Joins the service url and a definition path and makes sure the result stays on the same origin.
-export function buildRequestUrl(base, request, options) {
-  const basePath = base.pathname.replace(/\/+$/, "");
-  const url = new URL(`${basePath}${fillPath(request.path, options)}`, base.origin);
-  if (url.origin !== base.origin) {
+// A request with "host" goes to that fixed https origin instead, which the definition must list in
+// "allowedHosts" (checked when the definition is loaded). The service url is then not used for it.
+export function buildRequestUrl(base, request, options, allowedHosts = []) {
+  const target = request.host ? new URL(request.host) : base;
+  // defence in depth if validation were bypassed: a fixed host is https and listed by the definition
+  if (request.host && (target.protocol !== "https:" || !(allowedHosts ?? []).includes(target.origin))) {
+    throw new TemplateError("request host must be an https origin listed in allowedHosts");
+  }
+  if (!target) throw new TemplateError('widget option "url" must be an absolute http(s) URL');
+  const basePath = request.host ? "" : base.pathname.replace(/\/+$/, "");
+  const url = new URL(`${basePath}${fillPath(request.path, options)}`, target.origin);
+  if (url.origin !== target.origin) {
     throw new TemplateError("request path must not change the host of the service url");
   }
   Object.entries(request.query ?? {}).forEach(([key, value]) => {
-    url.searchParams.set(key, fillTemplate(value, options));
+    if (Array.isArray(value)) {
+      value.forEach((item) => url.searchParams.append(key, fillTemplate(item, options)));
+    } else {
+      url.searchParams.set(key, fillTemplate(value, options));
+    }
   });
   return url;
 }
@@ -63,8 +75,8 @@ function parseJson(data) {
 
 // Sends one request and returns { status, json, url }. HTTP errors are returned, not thrown, so the
 // caller can decide about a re-login first.
-async function sendRequest(name, request, base, headers, options) {
-  const url = buildRequestUrl(base, request, options);
+async function sendRequest(name, request, base, headers, options, allowedHosts) {
+  const url = buildRequestUrl(base, request, options, allowedHosts);
   const params = { method: request.method, headers: { Accept: "application/json", ...headers }, maxRedirects: 0 };
   if (request.body !== undefined) {
     params.body = JSON.stringify(fillBody(request.body, options));
@@ -95,7 +107,7 @@ async function sendRequest(name, request, base, headers, options) {
   }
 
   try {
-    return { status, json: parseJson(data), url };
+    return { status, json: parseJson(data), url, headers: responseHeaders };
   } catch {
     throw new RequestError(`Request "${name}" did not return JSON`, 502, url);
   }
@@ -106,17 +118,24 @@ export function selectAuth(definition, options) {
   return [definition.auth].flat().find((block) => matchesWhen(block.when, options)) ?? { type: "none" };
 }
 
-function evaluateField(field, bySource, options) {
+function evaluateField(field, bySource, options, headersBySource) {
   if (field.expression) {
-    return evaluateExpression(field.expression, { sources: bySource, defaultSource: field.source, options });
+    return evaluateExpression(field.expression, {
+      sources: bySource,
+      defaultSource: field.source,
+      options,
+      headers: headersBySource,
+    });
   }
-  return evaluateJsonPath(parseJsonPath(field.path), bySource[field.source]);
+  return evaluateJsonPath(parseJsonPath(field.path), bySource[field.source], options);
 }
 
 export async function evaluateDefinition(definition, widgetOptions) {
   const options = resolveOptions(definition.options, widgetOptions);
-  const base = parseBaseUrl(options.url);
   const auth = selectAuth(definition, options);
+  // The service url is required unless every request (and the login) goes to a fixed host.
+  const allRequests = [...Object.values(definition.requests), ...(auth.type === "login" ? [auth.request] : [])];
+  const base = !options.url && allRequests.every((request) => request.host) ? null : parseBaseUrl(options.url);
   const active = { ...definition, auth };
   const headers = Object.fromEntries(
     Object.entries(definition.headers).map(([name, value]) => [name, fillHeaderValue(value, options)]),
@@ -127,12 +146,14 @@ export async function evaluateDefinition(definition, widgetOptions) {
   const entries = Object.entries(definition.requests).filter(([, request]) => matchesWhen(request.when, options));
   const runAll = (extraHeaders) =>
     Promise.all(
-      entries.map(([name, request]) => sendRequest(name, request, base, { ...headers, ...extraHeaders }, options)),
+      entries.map(([name, request]) =>
+        sendRequest(name, request, base, { ...headers, ...extraHeaders }, options, definition.allowedHosts),
+      ),
     );
 
   let responses;
   if (auth.type === "login") {
-    const sendLogin = (name, request) => sendRequest(name, request, base, headers, options);
+    const sendLogin = (name, request) => sendRequest(name, request, base, headers, options, definition.allowedHosts);
     let { key, token } = await getToken(active, base, options, sendLogin);
     responses = await runAll(loginHeaders(active, options, token));
 
@@ -151,16 +172,27 @@ export async function evaluateDefinition(definition, widgetOptions) {
     if (status < 200 || status >= 300) throw new RequestError(`Request "${name}" returned HTTP ${status}`, status, url);
   });
   const bySource = Object.fromEntries(entries.map(([name], i) => [name, responses[i].json]));
+  const headersBySource = Object.fromEntries(
+    entries.map(([name], i) => [
+      name,
+      Object.fromEntries(
+        Object.entries(responses[i].headers ?? {}).map(([header, value]) => [header.toLowerCase(), value]),
+      ),
+    ]),
+  );
 
   const values = Object.fromEntries(
-    Object.entries(definition.fields).map(([id, field]) => [id, evaluateField(field, bySource, options)]),
+    Object.entries(definition.fields).map(([id, field]) => [
+      id,
+      evaluateField(field, bySource, options, headersBySource),
+    ]),
   );
 
   // Fields with a "showIf" that is false or empty are not shown.
   const hidden = Object.entries(definition.fields)
     .filter(([, field]) => field.showIfExpression)
     .filter(([, field]) => {
-      const context = { sources: bySource, defaultSource: field.source, options };
+      const context = { sources: bySource, defaultSource: field.source, options, headers: headersBySource };
       return !evaluateExpression(field.showIfExpression, context);
     })
     .map(([id]) => id);

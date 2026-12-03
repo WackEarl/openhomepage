@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import getJsonPath, { JsonPathError, parseJsonPath } from "./jsonpath";
+import getJsonPath, { JsonPathError, evaluateJsonPath, parseJsonPath } from "./jsonpath";
 
 describe("utils/declarative/jsonpath", () => {
   const data = { total: 3, "a b": { c: 1 }, items: [{ name: "x" }, { name: "y" }], text: "abc", zero: 0 };
@@ -44,5 +44,12 @@ describe("utils/declarative/jsonpath", () => {
     expect(() => parseJsonPath("$.items[0")).toThrow(JsonPathError);
     expect(() => parseJsonPath("$[?(@.a)]")).toThrow(JsonPathError);
     expect(() => parseJsonPath(undefined)).toThrow(JsonPathError);
+  });
+  it("takes an array index from a widget option", () => {
+    const segments = parseJsonPath("$.items[{tuner}].name");
+    expect(evaluateJsonPath(segments, data, { tuner: 1 })).toBe("y");
+    expect(evaluateJsonPath(segments, data, {})).toBe("x");
+    expect(evaluateJsonPath(segments, data, { tuner: "abc" })).toBeNull();
+    expect(() => parseJsonPath("$.items[{1bad}]")).toThrow(JsonPathError);
   });
 });

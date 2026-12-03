@@ -376,5 +376,50 @@ describe("utils/declarative/definition", () => {
         ),
       ).toThrow('"{url}" must not be used');
     });
+    describe("fixed hosts", () => {
+      it("accepts a request host that is listed in allowedHosts", () => {
+        const definition = validateDefinition(
+          withChanges({
+            allowedHosts: ["https://api.example.com"],
+            requests: { stats: { host: "https://api.example.com", path: "/v1/stats" } },
+          }),
+          "demo",
+        );
+        expect(definition.allowedHosts).toEqual(["https://api.example.com"]);
+        expect(definition.requests.stats.host).toBe("https://api.example.com");
+      });
+
+      it("rejects a request host that is not listed, and hosts that are not fixed https origins", () => {
+        expect(() =>
+          validateDefinition(
+            withChanges({ requests: { stats: { host: "https://api.example.com", path: "/v1" } } }),
+            "demo",
+          ),
+        ).toThrow("must be listed in allowedHosts");
+        [
+          "http://api.example.com",
+          "https://api.example.com/path",
+          "https://user:pass@api.example.com",
+          "https://api.example.com?x=1",
+        ].forEach((host) => {
+          expect(() => validateDefinition(withChanges({ allowedHosts: [host] }), "demo")).toThrow("https origin");
+        });
+        expect(() => validateDefinition(withChanges({ allowedHosts: ["https://{host}"] }), "demo")).toThrow(
+          "must not contain placeholders",
+        );
+        expect(() => validateDefinition(withChanges({ allowedHosts: [] }), "demo")).toThrow("non-empty list");
+      });
+
+      it("accepts a list of query values for repeated query parameters", () => {
+        const definition = validateDefinition(
+          withChanges({ requests: { stats: { path: "/api/stats", query: { actions: ["a", "b"], limit: 5 } } } }),
+          "demo",
+        );
+        expect(definition.requests.stats.query.actions).toEqual(["a", "b"]);
+        expect(() =>
+          validateDefinition(withChanges({ requests: { stats: { path: "/api/stats", query: { a: [] } } } }), "demo"),
+        ).toThrow("or a list of them");
+      });
+    });
   });
 });

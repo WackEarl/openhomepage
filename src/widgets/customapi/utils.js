@@ -48,11 +48,13 @@ export function formatValue(t, mapping, rawValue) {
 
   // Remap the value.
   const remaps = mapping?.remap ?? [];
+  let remapped = false;
   for (let i = 0; i < remaps.length; i += 1) {
     const remap = remaps[i];
     if (remap?.any || remap?.value === value) {
       // translateRemap turns the target of a matching rule into a translated text, so "to" is a language key
       value = mapping.translateRemap === true && typeof remap.to === "string" ? t(remap.to) : remap.to;
+      remapped = true;
       break;
     }
   }
@@ -75,8 +77,8 @@ export function formatValue(t, mapping, rawValue) {
   if (Number.isInteger(mapping?.maximumFractionDigits)) digits.maximumFractionDigits = mapping.maximumFractionDigits;
   if (mapping?.binary === true) digits.binary = true;
 
-  // Format the value using a known type.
-  switch (mapping?.format) {
+  // Format the value using a known type. A remapped value is already the text to show.
+  switch (remapped ? undefined : mapping?.format) {
     case "number":
       value = t("common.number", { value: parseInt(value, 10) });
       break;
@@ -143,6 +145,12 @@ export function formatValue(t, mapping, rawValue) {
   const prefix = mapping?.prefix;
   if (prefix) {
     value = `${prefix} ${value}`;
+  }
+
+  // A translated suffix, for widgets that append a translated unit such as "kW".
+  const suffixKey = mapping?.suffixKey;
+  if (suffixKey) {
+    value = `${value} ${t(suffixKey)}`;
   }
 
   // Apply fixed suffix.

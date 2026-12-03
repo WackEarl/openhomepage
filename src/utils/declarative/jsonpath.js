@@ -33,6 +33,9 @@ export function parseJsonPath(path) {
         segments.push(quoted[2]);
       } else if (/^-?\d+$/.test(inner)) {
         segments.push(Number.parseInt(inner, 10));
+      } else if (/^\{[A-Za-z_]\w*\}$/.test(inner)) {
+        // "[{option}]" is an array index taken from a widget option, for widgets that pick a list entry by option.
+        segments.push({ option: inner.slice(1, -1) });
       } else {
         throw new JsonPathError(`unsupported selector [${inner}] in path ${JSON.stringify(path)}`);
       }
@@ -51,10 +54,19 @@ export function parseJsonPath(path) {
   return segments;
 }
 
-export function evaluateJsonPath(segments, data) {
+function optionIndex(segment, options) {
+  const index = Number(options?.[segment.option] ?? 0);
+  return Number.isInteger(index) ? index : null;
+}
+
+export function evaluateJsonPath(segments, data, options) {
   let value = data;
-  for (const segment of segments) {
+  for (let segment of segments) {
     if (value === null || value === undefined) return null;
+    if (typeof segment === "object") {
+      segment = optionIndex(segment, options);
+      if (segment === null) return null;
+    }
 
     if (typeof segment === "number") {
       if (!Array.isArray(value)) return null;

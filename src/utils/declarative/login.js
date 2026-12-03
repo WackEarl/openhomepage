@@ -26,8 +26,8 @@ export function tokenCacheKey(definition, base, options) {
   const { request } = definition.auth;
   const material = JSON.stringify([
     definition.id,
-    base.origin,
-    base.pathname,
+    base?.origin ?? null,
+    base?.pathname ?? null,
     request.method,
     fillPath(request.path, options),
     Object.entries(request.query ?? {}).map(([key, value]) => [key, fillTemplate(value, options)]),

@@ -445,4 +445,47 @@ describe("utils/declarative/handler", () => {
       expect(values).toEqual({ raw: null, whole: null });
     });
   });
+
+  describe("fixed hosts and repeated query parameters", () => {
+    const fixedDefinition = validateDefinition(
+      {
+        schemaVersion: 1,
+        id: "demo",
+        allowedHosts: ["https://api.fixed.example"],
+        requests: {
+          fixed: { host: "https://api.fixed.example", path: "/v1/data", query: { actions: ["a", "b"] } },
+        },
+        fields: { n: { value: 'header("fixed", "x-total-count")' } },
+      },
+      "demo",
+    );
+
+    beforeEach(() => {
+      httpProxy.mockImplementation(async () => [
+        200,
+        "application/json",
+        Buffer.from(JSON.stringify({ ok: true })),
+        { "X-Total-Count": "7" },
+      ]);
+    });
+
+    it("sends a request with a fixed host to that https origin, even without a service url", async () => {
+      const { values } = await evaluateDefinition(fixedDefinition, { url: "http://svc.example/base" });
+      expect(httpProxy.mock.calls[0][0]).toBe("https://api.fixed.example/v1/data?actions=a&actions=b");
+      expect(values.n).toBe("7");
+
+      httpProxy.mockClear();
+      await evaluateDefinition(fixedDefinition, {});
+      expect(httpProxy.mock.calls[0][0]).toBe("https://api.fixed.example/v1/data?actions=a&actions=b");
+    });
+
+    it("refuses a fixed host that is not in allowedHosts even if validation was bypassed", () => {
+      expect(() =>
+        buildRequestUrl(null, { host: "https://evil.example", path: "/x" }, {}, ["https://api.fixed.example"]),
+      ).toThrow("allowedHosts");
+      expect(() =>
+        buildRequestUrl(null, { host: "http://api.fixed.example", path: "/x" }, {}, ["http://api.fixed.example"]),
+      ).toThrow("allowedHosts");
+    });
+  });
 });
