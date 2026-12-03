@@ -57,7 +57,9 @@ widget:
       format: size
 ```
 
-Supported formats for the values are `text`, `number`, `float`, `percent`, `duration`, `bytes`, `bitrate`, `size`, `date` and `relativeDate`.
+Supported formats for the values are `text`, `number`, `float`, `percent`, `duration`, `bytes`, `bbytes` (binary units), `byterate`, `bibyterate`, `bitrate`, `ms`, `fraction`, `size`, `date` and `relativeDate`.
+
+The `fraction` format turns a value like `5/12` into `5 / 12` and formats both numbers. `decimals` (digits of the byte, rate and bitrate formats), `maximumFractionDigits` (`float`, `percent` and the byte formats) and `binary: true` (`bytes`) are passed on to the number formatting. With `translateRemap: true`, the `to` of a matching `remap` rule is a translation key instead of a text.
 
 The `dateStyle` and `timeStyle` options of the `date` format are passed directly to [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/DateTimeFormat) and the `style` and `numeric` options of `relativeDate` are passed to [Intl.RelativeTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/RelativeTimeFormat/RelativeTimeFormat).
 
