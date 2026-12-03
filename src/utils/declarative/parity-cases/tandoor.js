@@ -1,6 +1,6 @@
 const space = { user_count: 3, recipe_count: 250 };
 
-export default {
+const parityCase = {
   type: "tandoor",
   runs: [
     { name: "paginated", body: { results: [space] } },
@@ -15,3 +15,5 @@ export default {
     },
   })),
 };
+
+export default parityCase;

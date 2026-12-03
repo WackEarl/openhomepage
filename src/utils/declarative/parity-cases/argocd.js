@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "argocd",
   widget: { url: "http://argocd.example", key: "tok" },
   upstream: ({ path }) =>
@@ -15,3 +15,5 @@ export default {
         }
       : undefined,
 };
+
+export default parityCase;

@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "gatus",
   runs: [
     { name: "without credentials", widget: { url: "http://gatus.example" } },
@@ -14,3 +14,5 @@ export default {
         ]
       : undefined,
 };
+
+export default parityCase;

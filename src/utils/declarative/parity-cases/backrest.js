@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "backrest",
   runs: [
     { name: "with credentials", widget: { url: "http://backrest.example", username: "u", password: "p" } },
@@ -31,3 +31,5 @@ export default {
         }
       : undefined,
 };
+
+export default parityCase;

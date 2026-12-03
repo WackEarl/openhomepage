@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "tdarr",
   runs: [
     {
@@ -40,3 +40,5 @@ export default {
         : undefined,
   })),
 };
+
+export default parityCase;

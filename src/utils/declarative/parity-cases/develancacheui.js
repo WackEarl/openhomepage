@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "develancacheui",
   widget: { url: "http://lancache.example" },
   upstream: ({ path }) =>
@@ -6,3 +6,5 @@ export default {
       ? { totalCacheHitBytes: 123456789, totalCacheMissBytes: 4567 }
       : undefined,
 };
+
+export default parityCase;

@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "traefik",
   widget: { url: "http://traefik.example", username: "u", password: "p" },
   upstream: ({ path, headers }) =>
@@ -6,3 +6,5 @@ export default {
       ? { http: { routers: { total: 12 }, services: { total: 9 }, middlewares: { total: 4 } } }
       : undefined,
 };
+
+export default parityCase;

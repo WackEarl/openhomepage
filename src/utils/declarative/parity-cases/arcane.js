@@ -4,7 +4,7 @@ const data = {
   updates: { imagesWithUpdates: 3 },
 };
 
-export default {
+const parityCase = {
   type: "arcane",
   runs: [
     { name: "version 1", widget: { url: "http://arcane.example", key: "k", env: "0" } },
@@ -20,3 +20,5 @@ export default {
       "/api/agents/0/images/updates/summary": { data: { imagesWithUpdates: 4 } },
     })[path],
 };
+
+export default parityCase;

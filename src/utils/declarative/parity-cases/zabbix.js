@@ -1,6 +1,6 @@
 const triggers = ["0", "1", "1", "2", "3", "3", "3", "4", "5", "5", "2"].map((priority) => ({ priority }));
 
-export default {
+const parityCase = {
   type: "zabbix",
   widget: { url: "http://zabbix.example", key: "zk" },
   upstream: ({ method, path, body, headers }) =>
@@ -11,3 +11,5 @@ export default {
       ? { jsonrpc: "2.0", id: body.id, result: triggers }
       : undefined,
 };
+
+export default parityCase;

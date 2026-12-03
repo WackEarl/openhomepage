@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "kavita",
   runs: [
     { name: "user and password", widget: { url: "http://kavita.example", username: "u", password: "p" } },
@@ -17,3 +17,5 @@ export default {
     return undefined;
   },
 };
+
+export default parityCase;

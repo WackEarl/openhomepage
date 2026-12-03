@@ -2,7 +2,7 @@ const stats = { downloading: 3, seeding: 5, total: 20, error: 1, totalDownloadSp
 const counts = { status: { all: 20, completed: 12, errored: 2 } };
 const serverState = { global_ratio: "1.5", free_space_on_disk: 5368709120 };
 
-export default {
+const parityCase = {
   type: "qui",
   runs: [
     {
@@ -34,3 +34,5 @@ export default {
     },
   })),
 };
+
+export default parityCase;

@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "komga",
   runs: [
     { name: "version 1 with key", widget: { url: "http://komga.example", key: "kk" } },
@@ -16,3 +16,5 @@ export default {
       "/api/v1/books/list": { totalElements: 1501 },
     })[path],
 };
+
+export default parityCase;

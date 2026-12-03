@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "sparkyfitness",
   widget: { url: "http://sparky.example", key: "sk" },
   upstream: ({ path, headers }) =>
@@ -6,3 +6,5 @@ export default {
       ? { eaten: 1800, burned: 400, remaining: 200, steps: 9500 }
       : undefined,
 };
+
+export default parityCase;

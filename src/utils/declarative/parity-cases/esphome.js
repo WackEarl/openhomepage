@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "esphome",
   runs: [
     { name: "basic auth", widget: { url: "http://esp.example", username: "u", password: "p" } },
@@ -8,3 +8,5 @@ export default {
   upstream: ({ path }) =>
     path === "/ping" ? { "a.yaml": true, "b.yaml": false, "c.yaml": null, "d.yaml": true, "e.yaml": false } : undefined,
 };
+
+export default parityCase;

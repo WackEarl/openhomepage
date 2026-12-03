@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "caddy",
   runs: [
     { name: "without credentials", widget: { url: "http://caddy.example" } },
@@ -13,3 +13,5 @@ export default {
         ]
       : undefined,
 };
+
+export default parityCase;

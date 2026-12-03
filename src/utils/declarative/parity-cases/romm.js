@@ -1,6 +1,6 @@
 const stats = { PLATFORMS: 4, ROMS: 1500, SAVES: 3, STATES: 0, SCREENSHOTS: 9 };
 
-export default {
+const parityCase = {
   type: "romm",
   runs: [
     { name: "FILESIZE", widget: { url: "http://romm.example" }, body: { ...stats, FILESIZE: 5000 } },
@@ -11,3 +11,5 @@ export default {
     },
   ].map((run) => ({ ...run, upstream: ({ path }) => (path === "/api/stats" ? run.body : undefined) })),
 };
+
+export default parityCase;

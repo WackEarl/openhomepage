@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "adguard",
   runs: [
     { name: "with credentials", widget: { url: "http://adguard.example", username: "user", password: "pass" } },
@@ -16,3 +16,5 @@ export default {
         }
       : undefined,
 };
+
+export default parityCase;

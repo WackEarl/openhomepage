@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "photoprism",
   runs: [
     { name: "user and password", widget: { url: "http://pp.example", username: "u", password: "p" } },
@@ -12,3 +12,5 @@ export default {
     return undefined;
   },
 };
+
+export default parityCase;

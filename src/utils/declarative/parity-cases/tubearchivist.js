@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "tubearchivist",
   widget: { url: "http://ta.example", key: "tk" },
   upstream: ({ path, headers }) => {
@@ -11,3 +11,5 @@ export default {
     }[path];
   },
 };
+
+export default parityCase;

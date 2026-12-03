@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "jellystat",
   runs: [
     { name: "default days", widget: { url: "http://jellystat.example", key: "k" } },
@@ -9,3 +9,5 @@ export default {
       ? { Audio: Number(query.days), Movie: 2, Series: 3, Other: 4 }
       : undefined,
 };
+
+export default parityCase;

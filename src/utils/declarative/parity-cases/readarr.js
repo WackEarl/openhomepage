@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "readarr",
   widget: { url: "http://readarr.example", key: "rk" },
   upstream: ({ path, query }) => {
@@ -15,3 +15,5 @@ export default {
     }[path];
   },
 };
+
+export default parityCase;

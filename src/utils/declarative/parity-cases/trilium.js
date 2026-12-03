@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "trilium",
   runs: [
     {
@@ -13,3 +13,5 @@ export default {
       path === "/etapi/metrics" && query.format === "json" && headers.Authorization === "tk" ? run.body : undefined,
   })),
 };
+
+export default parityCase;

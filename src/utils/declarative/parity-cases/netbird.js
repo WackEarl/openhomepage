@@ -1,7 +1,7 @@
 const peers = [{ connected: true }, { connected: true, login_expired: true }, { connected: false }, {}];
 const users = [{}, { is_service_user: true }, { is_service_user: false }];
 
-export default {
+const parityCase = {
   type: "netbird",
   runs: [
     { name: "small network", peers, users },
@@ -17,3 +17,5 @@ export default {
       headers.Authorization === "Token nk" ? { "/api/peers": run.peers, "/api/users": run.users }[path] : undefined,
   })),
 };
+
+export default parityCase;

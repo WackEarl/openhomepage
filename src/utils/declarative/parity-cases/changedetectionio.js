@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "changedetectionio",
   widget: { url: "http://cd.example", key: "k" },
   upstream: ({ path }) =>
@@ -11,3 +11,5 @@ export default {
         }
       : undefined,
 };
+
+export default parityCase;

@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "npm",
   widget: { url: "http://npm.example", username: "admin@example.com", password: "pw" },
   upstream: ({ method, path, body, headers }) => {
@@ -13,3 +13,5 @@ export default {
     return undefined;
   },
 };
+
+export default parityCase;

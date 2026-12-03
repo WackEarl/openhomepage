@@ -4,10 +4,12 @@ const full = {
   totals: { totalSpace: 100000 },
 };
 
-export default {
+const parityCase = {
   type: "maintainerr",
   runs: [
     { name: "full data", widget: { url: "http://maintainerr.example" }, body: full },
     { name: "missing sections", widget: { url: "http://maintainerr.example", username: "u", password: "p" }, body: {} },
   ].map((run) => ({ ...run, upstream: ({ path }) => (path === "/api/storage-metrics" ? run.body : undefined) })),
 };
+
+export default parityCase;

@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "netalertx",
   runs: [
     { name: "version 1", widget: { url: "http://na.example", key: "nk" } },
@@ -11,3 +11,5 @@ export default {
     return undefined;
   },
 };
+
+export default parityCase;

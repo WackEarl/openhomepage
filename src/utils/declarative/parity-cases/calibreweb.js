@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "calibreweb",
   runs: [
     { name: "without credentials", widget: { url: "http://calibre.example" } },
@@ -6,3 +6,5 @@ export default {
   ],
   upstream: ({ path }) => (path === "/opds/stats" ? { books: 100, authors: 40, categories: 12, series: 9 } : undefined),
 };
+
+export default parityCase;

@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "peanut",
   runs: [
     { name: "dotted keys, online", body: { "battery.charge": 100, "ups.load": 12, "ups.status": "OL" } },
@@ -11,3 +11,5 @@ export default {
     upstream: ({ path }) => (path === "/api/v1/devices/ups1" ? run.body : undefined),
   })),
 };
+
+export default parityCase;

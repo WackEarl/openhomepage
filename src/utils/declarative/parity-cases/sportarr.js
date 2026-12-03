@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "sportarr",
   widget: { url: "http://sportarr.example", key: "sk" },
   upstream: ({ path, query }) => {
@@ -7,3 +7,5 @@ export default {
     return { "/api/queue": [{}, {}], "/api/leagues": [{}, {}, {}] }[path];
   },
 };
+
+export default parityCase;

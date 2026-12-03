@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "paperlessngx",
   runs: [
     { name: "with inbox", body: { documents_inbox: 4, documents_total: 1200 } },
@@ -13,3 +13,5 @@ export default {
         : undefined,
   })),
 };
+
+export default parityCase;

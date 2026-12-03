@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "speedtest",
   runs: [
     { name: "version 1", widget: { url: "http://st.example" } },
@@ -15,3 +15,5 @@ export default {
       "/api/v1/results/latest": { data: { download: 11812500, upload: 1406250, ping: 9 } },
     })[path],
 };
+
+export default parityCase;

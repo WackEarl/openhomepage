@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "ombi",
   widget: { url: "http://ombi.example", key: "ok" },
   upstream: ({ path, headers }) =>
@@ -6,3 +6,5 @@ export default {
       ? { pending: 3, approved: 20, available: 1500 }
       : undefined,
 };
+
+export default parityCase;

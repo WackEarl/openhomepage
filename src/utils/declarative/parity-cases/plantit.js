@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "plantit",
   widget: { url: "http://plantit.example", key: "pk" },
   upstream: ({ path, headers }) =>
@@ -6,3 +6,5 @@ export default {
       ? { diaryEntryCount: 12, plantCount: 5, imageCount: 1300, botanicalInfoCount: 4 }
       : undefined,
 };
+
+export default parityCase;

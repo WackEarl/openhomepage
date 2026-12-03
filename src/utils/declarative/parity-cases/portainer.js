@@ -1,7 +1,7 @@
 const DOCKER_FIELDS = ["running", "stopped", "total"];
 const KUBERNETES_FIELDS = ["applications", "services", "namespaces"];
 
-export default {
+const parityCase = {
   type: "portainer",
   runs: [
     { name: "docker", widget: { url: "http://portainer.example", key: "pk", env: 3 }, fields: DOCKER_FIELDS },
@@ -23,3 +23,5 @@ export default {
     }[path];
   },
 };
+
+export default parityCase;

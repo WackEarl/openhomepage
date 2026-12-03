@@ -1,6 +1,6 @@
 const response = (object) => ({ result: { status: object } });
 
-export default {
+const parityCase = {
   type: "moonraker",
   runs: [
     {
@@ -24,3 +24,5 @@ export default {
     },
   })),
 };
+
+export default parityCase;

@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "slskd",
   runs: [
     {
@@ -23,3 +23,5 @@ export default {
         : undefined,
   })),
 };
+
+export default parityCase;

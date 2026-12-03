@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "nzbget",
   widget: { url: "http://nzbget.example", username: "u", password: "p" },
   upstream: ({ method, path, body }) =>
@@ -6,3 +6,5 @@ export default {
       ? { jsonrpc: "2.0", id: body.id, result: { DownloadRate: 5242880, RemainingSizeMB: 100, DownloadedSizeMB: 2048 } }
       : undefined,
 };
+
+export default parityCase;

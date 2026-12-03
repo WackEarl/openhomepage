@@ -10,7 +10,7 @@ const resources = [
   {},
 ];
 
-export default {
+const parityCase = {
   type: "pangolin",
   runs: [
     {
@@ -31,3 +31,5 @@ export default {
         : undefined,
   })),
 };
+
+export default parityCase;

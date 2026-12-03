@@ -3,7 +3,7 @@ const indexers = [
   { numberOfGrabs: 7, numberOfQueries: 1200, numberOfFailedGrabs: 0, numberOfFailedQueries: 3 },
 ];
 
-export default {
+const parityCase = {
   type: "prowlarr",
   runs: [
     { name: "indexers", widget: { url: "http://prowlarr.example", key: "pk" }, body: { indexers } },
@@ -13,3 +13,5 @@ export default {
     upstream: ({ path, query }) => (path === "/api/v1/indexerstats" && query.apikey === "pk" ? run.body : undefined),
   })),
 };
+
+export default parityCase;

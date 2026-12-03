@@ -1,7 +1,7 @@
 const collections = [{ _count: { links: 5 } }, { _count: { links: 7 } }, {}];
 const tags = [{}, {}, {}, {}];
 
-export default {
+const parityCase = {
   type: "linkwarden",
   runs: [
     {
@@ -27,3 +27,5 @@ export default {
         : undefined,
   })),
 };
+
+export default parityCase;

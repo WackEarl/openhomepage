@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "autobrr",
   widget: { url: "http://autobrr.example", key: "ab-key" },
   upstream: ({ path }) =>
@@ -8,3 +8,5 @@ export default {
       "/api/release/indexers": [{}, {}],
     })[path],
 };
+
+export default parityCase;

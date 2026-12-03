@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "mylar",
   widget: { url: "http://mylar.example", key: "mk" },
   upstream: ({ path, query }) => {
@@ -10,3 +10,5 @@ export default {
     }[query.cmd];
   },
 };
+
+export default parityCase;

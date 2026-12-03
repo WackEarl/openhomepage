@@ -11,7 +11,7 @@ const resources = [
   { type: "storage", node: "pve1" },
 ];
 
-export default {
+const parityCase = {
   type: "proxmox",
   // The code widget names its cpu and memory blocks "resources.cpu" and "resources.mem", so they cannot be selected
   // with "fields". The YAML fields are called cpu and mem. Without "fields" all four blocks are compared.
@@ -31,3 +31,5 @@ export default {
       ? { data: resources }
       : undefined,
 };
+
+export default parityCase;

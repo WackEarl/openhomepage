@@ -1,6 +1,6 @@
 const TOTALS = { shelves: 2, books: 5, chapters: 9, pages: 21 };
 
-export default {
+const parityCase = {
   type: "bookstack",
   widget: { url: "http://bookstack.example/", tokenId: "id-1", tokenSecret: "secret-1" },
   upstream: ({ path }) => {
@@ -8,3 +8,5 @@ export default {
     return resource in TOTALS ? { data: [{}], total: TOTALS[resource] } : undefined;
   },
 };
+
+export default parityCase;

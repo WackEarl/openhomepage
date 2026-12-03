@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "bazarr",
   runs: [
     { name: "api key", widget: { url: "http://bazarr.example", key: "k1" } },
@@ -12,3 +12,5 @@ export default {
     return { "/api/episodes/wanted": { data: [], total: 7 }, "/api/movies/wanted": { data: [], total: 3 } }[path];
   },
 };
+
+export default parityCase;

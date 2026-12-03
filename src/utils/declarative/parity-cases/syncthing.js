@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "syncthing",
   runs: [
     {
@@ -34,3 +34,5 @@ export default {
         : undefined,
   })),
 };
+
+export default parityCase;

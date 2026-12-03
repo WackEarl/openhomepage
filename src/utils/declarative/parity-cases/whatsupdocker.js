@@ -1,6 +1,6 @@
 const containers = [{ updateAvailable: true }, { updateAvailable: false }, {}, { updateAvailable: true }];
 
-export default {
+const parityCase = {
   type: "whatsupdocker",
   runs: [
     { name: "api key", widget: { url: "http://wud.example", key: "wk" }, auth: "Bearer wk" },
@@ -15,3 +15,5 @@ export default {
       path === "/api/containers" && headers.Authorization === run.auth ? containers : undefined,
   })),
 };
+
+export default parityCase;

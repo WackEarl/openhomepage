@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "channelsdvrserver",
   runs: [
     { name: "without credentials", widget: { url: "http://dvr.example" } },
@@ -6,3 +6,5 @@ export default {
   ],
   upstream: ({ path }) => (path === "/dvr" ? { stats: { groups: 3, files: 40, jobs: 2, rules: 5 } } : undefined),
 };
+
+export default parityCase;

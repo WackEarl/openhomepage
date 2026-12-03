@@ -326,7 +326,8 @@ function validateFields(fields, requestNames, optionNames) {
         if (value === undefined) return;
         const reference = typeof value === "string" ? OPTION_REFERENCE.exec(value) : null;
         if (reference) {
-          if (!optionNames.includes(reference[1])) fail(`fields.${id}.${key}: "${reference[1]}" is not a declared option`);
+          if (!optionNames.includes(reference[1]))
+            fail(`fields.${id}.${key}: "${reference[1]}" is not a declared option`);
         } else if (!Number.isInteger(value) || value < 0 || value > 20) {
           fail(`fields.${id}.${key} must be a whole number from 0 to 20 or an option name in braces`);
         }
@@ -467,10 +468,7 @@ export function publicSpec(definition, options) {
     defaultFields: conditional ? conditional.fields : definition.defaultFields,
     refreshInterval: definition.refreshInterval,
     fields: Object.fromEntries(
-      Object.entries(definition.fields).map(([id, field]) => [
-        id,
-        publicField(field, options),
-      ]),
+      Object.entries(definition.fields).map(([id, field]) => [id, publicField(field, options)]),
     ),
   };
 }

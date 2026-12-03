@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "medusa",
   widget: { url: "http://medusa.example", key: "mk" },
   upstream: ({ path, query }) => {
@@ -8,3 +8,5 @@ export default {
     return undefined;
   },
 };
+
+export default parityCase;

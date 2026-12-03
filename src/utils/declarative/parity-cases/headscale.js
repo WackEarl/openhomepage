@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "headscale",
   runs: [
     {
@@ -18,3 +18,5 @@ export default {
       path === "/api/v1/node/7" && headers.Authorization === "Bearer hk" ? { node: run.node } : undefined,
   })),
 };
+
+export default parityCase;

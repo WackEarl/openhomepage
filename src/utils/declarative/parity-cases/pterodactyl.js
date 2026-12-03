@@ -1,6 +1,6 @@
 const node = (servers) => ({ attributes: { relationships: { servers: { data: servers } } } });
 
-export default {
+const parityCase = {
   type: "pterodactyl",
   widget: { url: "http://ptero.example", key: "pk" },
   upstream: ({ path, query, headers }) =>
@@ -8,3 +8,5 @@ export default {
       ? { data: [node([{}, {}, {}]), node([]), { attributes: {} }, node([{}])] }
       : undefined,
 };
+
+export default parityCase;

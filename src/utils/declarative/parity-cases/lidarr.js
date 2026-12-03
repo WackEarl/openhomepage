@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "lidarr",
   widget: { url: "http://lidarr.example", key: "lk" },
   upstream: ({ path, query }) => {
@@ -10,3 +10,5 @@ export default {
     }[path];
   },
 };
+
+export default parityCase;

@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "prometheus",
   widget: { url: "http://prometheus.example", username: "u", password: "p" },
   upstream: ({ path, query }) =>
@@ -6,3 +6,5 @@ export default {
       ? { data: { activeTargets: [{ health: "up" }, { health: "up" }, { health: "down" }, { health: "unknown" }] } }
       : undefined,
 };
+
+export default parityCase;

@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "mealie",
   runs: [
     { name: "version 1", widget: { url: "http://mealie.example", key: "mk" } },
@@ -12,3 +12,5 @@ export default {
     }[path];
   },
 };
+
+export default parityCase;

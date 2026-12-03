@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "mailcow",
   widget: { url: "http://mailcow.example", key: "mk" },
   upstream: ({ path, headers }) =>
@@ -9,3 +9,5 @@ export default {
         ]
       : undefined,
 };
+
+export default parityCase;

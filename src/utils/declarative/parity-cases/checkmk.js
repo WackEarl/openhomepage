@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "checkmk",
   widget: { url: "http://checkmk.example", site: "mysite", username: "automation", password: "secret" },
   upstream: ({ path, query }) => {
@@ -8,3 +8,5 @@ export default {
     return undefined;
   },
 };
+
+export default parityCase;

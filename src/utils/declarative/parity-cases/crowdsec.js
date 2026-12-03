@@ -1,6 +1,6 @@
 const alerts = (count) => Array.from({ length: count }, () => ({}));
 
-export default {
+const parityCase = {
   type: "crowdsec",
   // The code widget formats the alert count as a number, the YAML value is plain text with a "+" at the limit.
   // The count is never above the request limit of 500, so there is no thousands separator to show.
@@ -27,3 +27,5 @@ export default {
     },
   })),
 };
+
+export default parityCase;

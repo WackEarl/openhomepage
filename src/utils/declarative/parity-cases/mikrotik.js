@@ -1,4 +1,4 @@
-export default {
+const parityCase = {
   type: "mikrotik",
   widget: { url: "http://mikrotik.example", username: "admin", password: "pw" },
   upstream: ({ path, query, headers }) => {
@@ -10,3 +10,5 @@ export default {
     return undefined;
   },
 };
+
+export default parityCase;

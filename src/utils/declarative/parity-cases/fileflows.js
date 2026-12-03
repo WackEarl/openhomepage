@@ -1,7 +1,7 @@
 const V1_FIELDS = ["queue", "processing", "processed", "time"];
 const V2_FIELDS = ["queue", "processing", "processed", "failed"];
 
-export default {
+const parityCase = {
   type: "fileflows",
   runs: [
     { name: "version 1 with key", widget: { url: "http://ff.example", key: "k" }, fields: V1_FIELDS },
@@ -16,3 +16,5 @@ export default {
       })[path],
   })),
 };
+
+export default parityCase;
