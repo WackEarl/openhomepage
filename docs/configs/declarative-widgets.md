@@ -123,6 +123,7 @@ fields:
 | Syntax                                                  | Meaning                                                                                                 |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `$.a.b`, `$["a-b"]`, `$.list[0]`                        | A JSON path in the field's `source`.                                                                    |
+| `$.list[{option}]`                                      | An array index taken from a widget option, `0` when the option is not set.                              |
 | `$name.a.b`                                             | A JSON path in another request.                                                                         |
 | `@.a`                                                   | The current list item, only inside the item arguments of `count`, `sum`, `avg`, `min` and `max`.        |
 | `{name}`                                                | A widget option (see [Options](#options)), empty when it is not set.                                    |
@@ -130,6 +131,14 @@ fields:
 | `sum(list)`, `sum(list, expression, filter)`            | Sum of the numbers. Also `avg`, `min` and `max`. Items without a number are skipped.                    |
 | `round(x, digits)`, `number(x)`, `lower(x)`, `upper(x)` | Rounding, text to number, upper and lower case.                                                         |
 | `coalesce(a, b, ...)`, `if(condition, a, b)`            | First value that is not empty, and a condition.                                                         |
+| `now()`                                                 | The current time in milliseconds since the epoch.                                                       |
+| `timestamp(x)`                                          | A date text as milliseconds since the epoch, a number stays as it is.                                   |
+| `contains(text, part)`                                  | `true` when the text contains the part.                                                                 |
+| `pick(list, condition, value)`                          | The value expression of the first list item for which the condition holds.                              |
+| `collect(list, @.nested)`                               | The nested lists of all items joined into one list.                                                     |
+| `join(list, ", ")`                                      | The items of a list as text, separated by the given string.                                             |
+| `capitalize(text)`                                      | The text with an upper case first letter.                                                               |
+| `header("request", "x-total-count")`                    | A response header of a named request (both arguments are fixed texts).                                  |
 | `+ - * / %`, `== != < <= > >=`, `&& \|\| !`             | Operators. `+` joins as soon as one side is text. Literals: numbers, `"text"`, `true`, `false`, `null`. |
 
 A missing value makes a calculation empty (shown as `-`), and so does a division by zero. A list that is missing
@@ -179,15 +188,36 @@ auth:
 
 ### Requests
 
-| Key      | Description                                                                                     |
-| -------- | ----------------------------------------------------------------------------------------------- |
-| `path`   | Required. Appended to the service `url`. Must start with a single `/`, no `?`, `#`, `@` or `\`. |
-| `method` | `GET` (default) or `POST`.                                                                      |
-| `query`  | Query parameters as a map.                                                                      |
-| `body`   | JSON body (only with `POST`).                                                                   |
+| Key      | Description                                                                                           |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| `path`   | Required. Appended to the service `url`. Must start with a single `/`, no `?`, `#`, `@` or `\`.       |
+| `method` | `GET` (default) or `POST`.                                                                            |
+| `query`  | Query parameters as a map. A list of values repeats the parameter (`actions: [login, login_failed]`). |
+| `host`   | Optional fixed https origin instead of the service `url`, see [Fixed hosts](#fixed-hosts).            |
+| `body`   | JSON body (only with `POST`).                                                                         |
 
-Every request goes to the origin (scheme, host and port) of the service `url`; a request that would leave it is
-rejected. Redirects are not followed. Responses must be JSON with a 2xx status.
+Every request goes to the origin (scheme, host and port) of the service `url`, unless it names a fixed host from
+`allowedHosts`; a request that would leave its origin is rejected. Redirects are not followed. Responses must be JSON
+with a 2xx status.
+
+### Fixed hosts
+
+Some built-in widgets always call a fixed API host instead of the service `url`. A definition can do the same, but only
+with hosts that it lists itself:
+
+```yaml
+allowedHosts: [https://api.tailscale.com]
+requests:
+  device: { host: https://api.tailscale.com, path: "/api/v2/device/{deviceid}" }
+```
+
+- `allowedHosts` is a list of https origins written out in the definition: `https://host` with an optional port, no
+  path, no credentials, no query and no placeholders.
+- A request (or a login request) with `host` goes to that origin. The `host` must be listed in `allowedHosts`, both
+  when the definition is loaded and again before the request is sent.
+- The host never comes from widget options or from responses. A path that would change the origin is still rejected.
+- The service `url` is only optional when every request and the login request has a `host`.
+- The origin lock to the service `url` stays the default for every definition without `allowedHosts`.
 
 ### Fields
 
@@ -201,8 +231,12 @@ rejected. Redirects are not followed. Responses must be JSON with a 2xx status.
 | `format`, `scale`, `remap`, `prefix`, `suffix`, `locale`, `dateStyle`, `timeStyle`, `style`, `numeric` | Same as the [Custom API widget](../widgets/services/customapi.md) mappings.                                                       |
 | `decimals`, `maximumFractionDigits`, `binary`                                                          | Digits and binary units for the byte, rate and number formats. `decimals` can be an option in braces: `"{precision}"`.            |
 | `translateRemap`                                                                                       | `true`: the `to` of a matching `remap` rule is a translation key, for example `slskd.connected`.                                  |
+| `suffixKey`                                                                                            | A translation key that is appended to the value after a space, for a translated unit such as `evcc.kilowatt`.                     |
 
 Missing values are shown as `-`.
+
+A value that matches a `remap` rule is shown as the rule's `to` and is not formatted afterwards, so a remapped
+text such as "none" is not turned into a date.
 
 ## Security
 
@@ -210,6 +244,8 @@ Missing values are shown as `-`.
   raw responses stay on the server.
 - Definitions are trusted configuration like `services.yaml`. Review definitions from other people before using
   them: they decide which paths of your service are called with your credentials.
+- Requests only go to the origin of the service `url`. A fixed host is only used when the definition lists it in
+  `allowedHosts`, it must be https and written out in the definition, see [Fixed hosts](#fixed-hosts).
 
 ## Examples
 
@@ -223,12 +259,46 @@ the file and its `id` (for example `beszel-overview.yaml` with `id: beszel-overv
 
 ### Built-in widgets as YAML
 
-These built-in widgets also exist as definitions in [`docs/widgets/declarative/`](../widgets/declarative/). Each file
-is a copy of the code widget: same requests (paths, query, body, auth headers), same fields, same formatting. The
-test `src/utils/declarative/builtin-parity.test.jsx` runs the code widget (through the real proxy route and the real
+These 103 built-in widgets also exist as definitions in [`docs/widgets/declarative/`](../widgets/declarative/).
+Each file reproduces the code widget: same requests (paths, query, body, auth headers), same fields, same formatting,
+except for the declared deviations listed in [Declared deviations](#declared-deviations). The test
+`src/utils/declarative/builtin-parity.test.jsx` runs the code widget (through the real proxy route and the real
 component) and the definition against the same fake service and compares the HTTP requests and the rendered blocks.
 
-[`adguard`](../widgets/declarative/adguard.yaml), [`arcane`](../widgets/declarative/arcane.yaml), [`argocd`](../widgets/declarative/argocd.yaml), [`atsumeru`](../widgets/declarative/atsumeru.yaml), [`autobrr`](../widgets/declarative/autobrr.yaml), [`backrest`](../widgets/declarative/backrest.yaml), [`bazarr`](../widgets/declarative/bazarr.yaml), [`booklore`](../widgets/declarative/booklore.yaml), [`bookstack`](../widgets/declarative/bookstack.yaml), [`caddy`](../widgets/declarative/caddy.yaml), [`calibreweb`](../widgets/declarative/calibreweb.yaml), [`changedetectionio`](../widgets/declarative/changedetectionio.yaml), [`channelsdvrserver`](../widgets/declarative/channelsdvrserver.yaml), [`checkmk`](../widgets/declarative/checkmk.yaml), [`crowdsec`](../widgets/declarative/crowdsec.yaml), [`develancacheui`](../widgets/declarative/develancacheui.yaml), [`esphome`](../widgets/declarative/esphome.yaml), [`fileflows`](../widgets/declarative/fileflows.yaml), [`gatus`](../widgets/declarative/gatus.yaml), [`gitlab`](../widgets/declarative/gitlab.yaml), [`gotify`](../widgets/declarative/gotify.yaml), [`headscale`](../widgets/declarative/headscale.yaml), [`jellystat`](../widgets/declarative/jellystat.yaml), [`karakeep`](../widgets/declarative/karakeep.yaml), [`kavita`](../widgets/declarative/kavita.yaml), [`komga`](../widgets/declarative/komga.yaml), [`lidarr`](../widgets/declarative/lidarr.yaml), [`linkwarden`](../widgets/declarative/linkwarden.yaml), [`mailcow`](../widgets/declarative/mailcow.yaml), [`maintainerr`](../widgets/declarative/maintainerr.yaml), [`mastodon`](../widgets/declarative/mastodon.yaml), [`mealie`](../widgets/declarative/mealie.yaml), [`medusa`](../widgets/declarative/medusa.yaml), [`mikrotik`](../widgets/declarative/mikrotik.yaml), [`miniflux`](../widgets/declarative/miniflux.yaml), [`moonraker`](../widgets/declarative/moonraker.yaml), [`mylar`](../widgets/declarative/mylar.yaml), [`myspeed`](../widgets/declarative/myspeed.yaml), [`netalertx`](../widgets/declarative/netalertx.yaml), [`netbird`](../widgets/declarative/netbird.yaml), [`netdata`](../widgets/declarative/netdata.yaml), [`npm`](../widgets/declarative/npm.yaml), [`nzbget`](../widgets/declarative/nzbget.yaml), [`ombi`](../widgets/declarative/ombi.yaml), [`overseerr`](../widgets/declarative/overseerr.yaml), [`pangolin`](../widgets/declarative/pangolin.yaml), [`paperlessngx`](../widgets/declarative/paperlessngx.yaml), [`peanut`](../widgets/declarative/peanut.yaml), [`photoprism`](../widgets/declarative/photoprism.yaml), [`plantit`](../widgets/declarative/plantit.yaml), [`portainer`](../widgets/declarative/portainer.yaml), [`prometheus`](../widgets/declarative/prometheus.yaml), [`prowlarr`](../widgets/declarative/prowlarr.yaml), [`proxmox`](../widgets/declarative/proxmox.yaml), [`pterodactyl`](../widgets/declarative/pterodactyl.yaml), [`qui`](../widgets/declarative/qui.yaml), [`readarr`](../widgets/declarative/readarr.yaml), [`romm`](../widgets/declarative/romm.yaml), [`slskd`](../widgets/declarative/slskd.yaml), [`sparkyfitness`](../widgets/declarative/sparkyfitness.yaml), [`speedtest`](../widgets/declarative/speedtest.yaml), [`sportarr`](../widgets/declarative/sportarr.yaml), [`strelaysrv`](../widgets/declarative/strelaysrv.yaml), [`swagdashboard`](../widgets/declarative/swagdashboard.yaml), [`syncthing`](../widgets/declarative/syncthing.yaml), [`tandoor`](../widgets/declarative/tandoor.yaml), [`tdarr`](../widgets/declarative/tdarr.yaml), [`traefik`](../widgets/declarative/traefik.yaml), [`trilium`](../widgets/declarative/trilium.yaml), [`tubearchivist`](../widgets/declarative/tubearchivist.yaml), [`whatsupdocker`](../widgets/declarative/whatsupdocker.yaml), [`zabbix`](../widgets/declarative/zabbix.yaml).
+[`adguard`](../widgets/declarative/adguard.yaml), [`arcane`](../widgets/declarative/arcane.yaml), [`argocd`](../widgets/declarative/argocd.yaml), [`atsumeru`](../widgets/declarative/atsumeru.yaml), [`authentik`](../widgets/declarative/authentik.yaml), [`autobrr`](../widgets/declarative/autobrr.yaml), [`azuredevops`](../widgets/declarative/azuredevops.yaml), [`backrest`](../widgets/declarative/backrest.yaml), [`bazarr`](../widgets/declarative/bazarr.yaml), [`booklore`](../widgets/declarative/booklore.yaml), [`bookorbit`](../widgets/declarative/bookorbit.yaml), [`bookstack`](../widgets/declarative/bookstack.yaml), [`caddy`](../widgets/declarative/caddy.yaml), [`calibreweb`](../widgets/declarative/calibreweb.yaml), [`changedetectionio`](../widgets/declarative/changedetectionio.yaml), [`channelsdvrserver`](../widgets/declarative/channelsdvrserver.yaml), [`checkmk`](../widgets/declarative/checkmk.yaml), [`cloudflared`](../widgets/declarative/cloudflared.yaml), [`crowdsec`](../widgets/declarative/crowdsec.yaml), [`develancacheui`](../widgets/declarative/develancacheui.yaml), [`dispatcharr`](../widgets/declarative/dispatcharr.yaml), [`dockhand`](../widgets/declarative/dockhand.yaml), [`esphome`](../widgets/declarative/esphome.yaml), [`evcc`](../widgets/declarative/evcc.yaml), [`fileflows`](../widgets/declarative/fileflows.yaml), [`gatus`](../widgets/declarative/gatus.yaml), [`ghostfolio`](../widgets/declarative/ghostfolio.yaml), [`gitea`](../widgets/declarative/gitea.yaml), [`gitlab`](../widgets/declarative/gitlab.yaml), [`gluetun`](../widgets/declarative/gluetun.yaml), [`gotify`](../widgets/declarative/gotify.yaml), [`grafana`](../widgets/declarative/grafana.yaml), [`hdhomerun`](../widgets/declarative/hdhomerun.yaml), [`headscale`](../widgets/declarative/headscale.yaml), [`healthchecks`](../widgets/declarative/healthchecks.yaml), [`immich`](../widgets/declarative/immich.yaml), [`jellystat`](../widgets/declarative/jellystat.yaml), [`karakeep`](../widgets/declarative/karakeep.yaml), [`kavita`](../widgets/declarative/kavita.yaml), [`komga`](../widgets/declarative/komga.yaml), [`komodo`](../widgets/declarative/komodo.yaml), [`lidarr`](../widgets/declarative/lidarr.yaml), [`linkwarden`](../widgets/declarative/linkwarden.yaml), [`lubelogger`](../widgets/declarative/lubelogger.yaml), [`mailcow`](../widgets/declarative/mailcow.yaml), [`maintainerr`](../widgets/declarative/maintainerr.yaml), [`mastodon`](../widgets/declarative/mastodon.yaml), [`mealie`](../widgets/declarative/mealie.yaml), [`medusa`](../widgets/declarative/medusa.yaml), [`mikrotik`](../widgets/declarative/mikrotik.yaml), [`miniflux`](../widgets/declarative/miniflux.yaml), [`moonraker`](../widgets/declarative/moonraker.yaml), [`mylar`](../widgets/declarative/mylar.yaml), [`myspeed`](../widgets/declarative/myspeed.yaml), [`netalertx`](../widgets/declarative/netalertx.yaml), [`netbird`](../widgets/declarative/netbird.yaml), [`netdata`](../widgets/declarative/netdata.yaml), [`nextcloud`](../widgets/declarative/nextcloud.yaml), [`npm`](../widgets/declarative/npm.yaml), [`nzbget`](../widgets/declarative/nzbget.yaml), [`octoprint`](../widgets/declarative/octoprint.yaml), [`ombi`](../widgets/declarative/ombi.yaml), [`opendtu`](../widgets/declarative/opendtu.yaml), [`overseerr`](../widgets/declarative/overseerr.yaml), [`pangolin`](../widgets/declarative/pangolin.yaml), [`paperlessngx`](../widgets/declarative/paperlessngx.yaml), [`peanut`](../widgets/declarative/peanut.yaml), [`pfsense`](../widgets/declarative/pfsense.yaml), [`photoprism`](../widgets/declarative/photoprism.yaml), [`plantit`](../widgets/declarative/plantit.yaml), [`portainer`](../widgets/declarative/portainer.yaml), [`prometheus`](../widgets/declarative/prometheus.yaml), [`prowlarr`](../widgets/declarative/prowlarr.yaml), [`proxmox`](../widgets/declarative/proxmox.yaml), [`pterodactyl`](../widgets/declarative/pterodactyl.yaml), [`pulse`](../widgets/declarative/pulse.yaml), [`qui`](../widgets/declarative/qui.yaml), [`radarr`](../widgets/declarative/radarr.yaml), [`readarr`](../widgets/declarative/readarr.yaml), [`romm`](../widgets/declarative/romm.yaml), [`sabnzbd`](../widgets/declarative/sabnzbd.yaml), [`scrutiny`](../widgets/declarative/scrutiny.yaml), [`seerr`](../widgets/declarative/seerr.yaml), [`slskd`](../widgets/declarative/slskd.yaml), [`sonarr`](../widgets/declarative/sonarr.yaml), [`sparkyfitness`](../widgets/declarative/sparkyfitness.yaml), [`speedtest`](../widgets/declarative/speedtest.yaml), [`sportarr`](../widgets/declarative/sportarr.yaml), [`strelaysrv`](../widgets/declarative/strelaysrv.yaml), [`swagdashboard`](../widgets/declarative/swagdashboard.yaml), [`syncthing`](../widgets/declarative/syncthing.yaml), [`tailscale`](../widgets/declarative/tailscale.yaml), [`tandoor`](../widgets/declarative/tandoor.yaml), [`tdarr`](../widgets/declarative/tdarr.yaml), [`technitium`](../widgets/declarative/technitium.yaml), [`traefik`](../widgets/declarative/traefik.yaml), [`trilium`](../widgets/declarative/trilium.yaml), [`tubearchivist`](../widgets/declarative/tubearchivist.yaml), [`unraid`](../widgets/declarative/unraid.yaml), [`vikunja`](../widgets/declarative/vikunja.yaml), [`wgeasy`](../widgets/declarative/wgeasy.yaml), [`whatsupdocker`](../widgets/declarative/whatsupdocker.yaml), [`zabbix`](../widgets/declarative/zabbix.yaml).
+
+### Declared deviations
+
+The parity test is strict by default: the definition must send the same requests as the code widget and render the same
+blocks. A parity case in `src/utils/declarative/parity-cases/` can declare deviations, each with a reason. The test
+checks that every declared deviation has a reason. Deviations only relax the comparison in the test, they do not change
+how a widget runs.
+
+| Deviation                  | Meaning                                                                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `deviations.extraRequests` | The definition may send more requests than the code widget. Every request of the code widget must still be sent. |
+| `deviations.blocks[label]` | A block whose value is compared after `normalize`, or not compared at all with `ignoreValue: true`.              |
+
+Declared deviations:
+
+| Widget         | Deviation                                                   | Reason                                                                                                                                                            |
+| -------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ghostfolio`   | extra requests; plus sign of `gross_percent_today`          | The user info is always requested, the code widget only requests it for `net_worth`. The plus sign is part of the value text instead of being put in front of it. |
+| `gluetun`      | extra requests                                              | The forwarded port is always requested, the code widget only requests it for `port_forwarded`.                                                                    |
+| `seerr`        | extra requests                                              | `issue/count` is always requested, the code widget only requests it for `issues`.                                                                                 |
+| `immich`       | extra requests                                              | For version 1 both statistics endpoints are requested, the code widget picks one after it has seen the server version.                                            |
+| `evcc`         | formatting of `pv_power` for 0                              | The code widget prints a plain 0 for a power of 0 or less, the definition formats it as a number. Both show 0.                                                    |
+| `lubelogger`   | date style of `nextReminder`                                | The code widget formats the date without a date style, the definition uses the default long date style.                                                           |
+| `pfsense`      | unit style of `temp`; trailing zeros of `memory` and `disk` | The code widget uses a celsius unit style and passes percentages as strings with two decimals.                                                                    |
+| `opendtu`      | unit style of all four blocks                               | The code widget formats numbers with a unit style and appends a unit from the data, the definition appends the unit to the rounded number.                        |
+| `healthchecks` | value of `last_ping` not compared                           | The code widget formats the last ping with its own date options, the definition shows the raw timestamp.                                                          |
+| `sabnzbd`      | value of `rate` not compared                                | The code widget parses the speed text into bytes per second, the definition shows the speed text.                                                                 |
+| `tailscale`    | values of `last_seen` and `expires` not compared            | The code widget shows relative time texts, the definition shows the raw timestamps.                                                                               |
+| `technitium`   | values of the blocks with "count (percent)" not compared    | The code widget formats both parts with translation functions, the definition builds the text from rounded numbers.                                               |
+
+Blocks whose value is not compared are still checked for their label and position. The widgets with a tolerated
+difference that is visible on screen are `healthchecks` (`last_ping`), `sabnzbd` (`rate`), `tailscale` (`last_seen`,
+`expires`) and `technitium`.
 
 Known differences to the code widgets:
 
@@ -243,8 +313,16 @@ Known differences to the code widgets:
 - `npm` and `crowdsec`: the login token is cached for 50 minutes instead of until the expiry time from the login
   response.
 - `mailcow`: an empty domain list shows zeros instead of the error "No domains found".
+- `radarr` and `sonarr`: the definitions show the counts. The list of queue entries that the code widget can show
+  below the blocks (`enableQueue`) is not part of the definition.
+- `azuredevops`: `status` is a field of the definition, but it is not one of the default fields, so it only appears
+  when it is selected with `fields`.
+- `dockhand`: the definition only covers the API key. The cookie login with user name and password is not supported.
+- `unraid`: the definitions have the fixed blocks. The cache pool blocks, whose labels are built from pool names, are
+  not part of the definition.
 
-Widgets that stay code widgets, for example those with dynamic blocks or lists (`radarr`, `sonarr`, `spoolman`, `vikunja`),
-custom proxies with several dependent requests (`immich`, `pihole`, `bookorbit`, `komodo`), calculations on dates and
-times (`wgeasy`, `healthchecks`, `firefly`), a fixed host (`azuredevops`, `cloudflared`), text parsing (`sabnzbd`,
-`watchtower`) and widgets whose fields drive the requests (`ghostfolio`, `gluetun`, `nextcloud`, `pfsense`).
+Widgets that stay code widgets, for example those with dynamic blocks or lists (`spoolman`, `nextdns`, `homeassistant`,
+`tracearr`), custom proxies that combine several requests or use cookies (`pihole`, `frigate`,
+`flood`, `jackett`, `pyload`, `homebox`, `qbittorrent`), calculations on dates and times (`firefly`, `wallos`,
+`yourspotify`, `proxmoxbackupserver`), text parsing (`watchtower`, `opnsense`), a translated text with parameters
+(`homebridge`) and widgets with interactive elements (`coinmarketcap`, `stocks`).
