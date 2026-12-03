@@ -1,0 +1,17 @@
+schemaVersion: 1
+id: opendtu
+requests:
+  status: { path: /api/livedata/status }
+fields:
+  yieldDay:
+    label: opendtu.yieldDay
+    value: 'round($status.total.YieldDay.v) + $status.total.YieldDay.u'
+  relativePower:
+    label: opendtu.relativePower
+    value: "round($status.total.Power.v / sum($status.inverters, @.limit_absolute) * 100)"
+  absolutePower:
+    label: opendtu.absolutePower
+    value: 'round($status.total.Power.v) + $status.total.Power.u'
+  limit:
+    label: opendtu.limit
+    value: 'round(sum($status.inverters, @.limit_absolute)) + "W"'

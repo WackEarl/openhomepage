@@ -1,0 +1,34 @@
+schemaVersion: 1
+id: immich
+options:
+  version: { default: 1, values: [1, 2] }
+auth:
+  - when: { key: true }
+    type: header
+    name: X-API-Key
+    value: "{key}"
+requests:
+  version: { path: /api/server-info/version, when: { version: 1 } }
+  statistics: { path: /api/server-info/statistics, when: { version: 1 } }
+  stats: { path: /api/server-info/stats, when: { version: 1 } }
+  version_v2: { path: /api/server/version, when: { version: 2 } }
+  statistics_v2: { path: /api/server/statistics, when: { version: 2 } }
+fields:
+  users:
+    label: immich.users
+    value: "count(coalesce($statistics_v2.usageByUser, $statistics.usageByUser, $stats.usageByUser))"
+    format: number
+  photos:
+    label: immich.photos
+    format: number
+    value: "coalesce($statistics_v2.photos, $statistics.photos, $stats.photos)"
+  videos:
+    label: immich.videos
+    format: number
+    value: "coalesce($statistics_v2.videos, $statistics.videos, $stats.videos)"
+  storage:
+    label: immich.storage
+    value: "coalesce($statistics_v2.usage, $statistics.usage, $stats.usage)"
+    format: bytes
+    binary: true
+    maximumFractionDigits: 1

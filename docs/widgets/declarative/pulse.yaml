@@ -1,0 +1,22 @@
+schemaVersion: 1
+id: pulse
+options:
+  version: { default: 1, values: [1, 2] }
+auth:
+  - when: { key: true }
+    type: header
+    name: X-API-Token
+    value: "{key}"
+requests:
+  resources: { path: /api/resources, when: { version: 1 } }
+  summary: { path: /api/state/summary, when: { version: 2 } }
+fields:
+  nodes:
+    label: pulse.nodes
+    value: 'if({version} == 2, $summary.nodes, if($resources.resources == null && $resources.count != 0, coalesce($resources.stats.byType.node, count($resources.resources, @.type == "node")), count($resources.resources, @.type == "node" && (@.status == "online" || @.status == "running")) + " / " + coalesce($resources.stats.byType.node, count($resources.resources, @.type == "node"))))'
+  vms:
+    label: pulse.vms
+    value: 'if({version} == 2, $summary.vms, if($resources.resources == null && $resources.count != 0, coalesce($resources.stats.byType.vm, count($resources.resources, @.type == "vm")), count($resources.resources, @.type == "vm" && (@.status == "online" || @.status == "running")) + " / " + coalesce($resources.stats.byType.vm, count($resources.resources, @.type == "vm"))))'
+  lxcs:
+    label: pulse.lxcs
+    value: 'if({version} == 2, $summary.containers, if($resources.resources == null && $resources.count != 0, coalesce($resources.stats.byType.container, count($resources.resources, @.type == "container")), count($resources.resources, @.type == "container" && (@.status == "online" || @.status == "running")) + " / " + coalesce($resources.stats.byType.container, count($resources.resources, @.type == "container"))))'

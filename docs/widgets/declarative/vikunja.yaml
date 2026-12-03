@@ -1,0 +1,35 @@
+schemaVersion: 1
+id: vikunja
+options:
+  version: { default: 1, values: [1, 2] }
+auth:
+  - when: { key: true }
+    type: bearer
+    token: "{key}"
+requests:
+  projects: { path: /api/v1/projects }
+  tasks:
+    path: /api/v1/tasks/all
+    query: { filter: "done=false", sort_by: due_date }
+    when: { version: 1 }
+  tasks_v2:
+    path: /api/v1/tasks
+    query: { filter: "done=false", sort_by: due_date }
+    when: { version: 2 }
+fields:
+  projects:
+    label: vikunja.projects
+    value: "count($projects, @.id > 0)"
+    format: number
+  tasks7d:
+    label: vikunja.tasks7d
+    value: 'count(coalesce($tasks, $tasks_v2), @.due_date != "0001-01-01T00:00:00Z" && timestamp(@.due_date) <= now() + 604800000)'
+    format: number
+  tasksOverdue:
+    label: vikunja.tasksOverdue
+    value: 'count(coalesce($tasks, $tasks_v2), @.due_date != "0001-01-01T00:00:00Z" && timestamp(@.due_date) <= now())'
+    format: number
+  tasksInProgress:
+    label: vikunja.tasksInProgress
+    value: "count(coalesce($tasks, $tasks_v2), @.percent_done > 0 && @.percent_done < 1)"
+    format: number

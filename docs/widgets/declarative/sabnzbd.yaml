@@ -1,0 +1,15 @@
+schemaVersion: 1
+id: sabnzbd
+requests:
+  queue: { path: /api/, query: { apikey: "{key}", output: json, mode: queue } }
+fields:
+  rate:
+    label: sabnzbd.rate
+    value: "$queue.queue.speed"
+  queue:
+    label: sabnzbd.queue
+    value: "$queue.queue.noofslots"
+    format: number
+  timeleft:
+    label: sabnzbd.timeleft
+    value: "$queue.queue.timeleft"

@@ -1,0 +1,81 @@
+schemaVersion: 1
+id: komodo
+headers:
+  X-API-Key: "{key}"
+  X-API-Secret: "{secret}"
+requests:
+  containers:
+    path: /read
+    method: POST
+    body: { type: GetDockerContainersSummary, params: {} }
+    when: { showStacks: false }
+  containers_summary:
+    path: /read
+    method: POST
+    body: { type: GetDockerContainersSummary, params: {} }
+    when: { showSummary: true }
+  stacks:
+    path: /read
+    method: POST
+    body: { type: GetStacksSummary, params: {} }
+    when: { showStacks: true }
+  stacks_summary:
+    path: /read
+    method: POST
+    body: { type: GetStacksSummary, params: {} }
+    when: { showSummary: true }
+  servers:
+    path: /read
+    method: POST
+    body: { type: GetServersSummary, params: {} }
+    when: { showSummary: true }
+defaultFields: [total, running, stopped, unhealthy]
+defaultFieldsWhen:
+  - when: { showSummary: true }
+    fields: [servers, stacks, containers]
+  - when: { showStacks: true }
+    fields: [total, running, down, unhealthy]
+fields:
+  servers:
+    label: komodo.servers
+    value: '$servers.healthy + " / " + $servers.total'
+    showIf: "{showSummary} == true"
+  stacks:
+    label: komodo.stacks
+    value: '$stacks_summary.running + " / " + $stacks_summary.total'
+    showIf: "{showSummary} == true"
+  containers:
+    label: komodo.containers
+    value: '$containers_summary.running + " / " + $containers_summary.total'
+    showIf: "{showSummary} == true"
+  total:
+    label: komodo.total
+    value: "if({showStacks} == true, $stacks.total, $containers.total)"
+    format: number
+    showIf: "{showSummary} != true"
+  running:
+    label: komodo.running
+    value: "if({showStacks} == true, $stacks.running, $containers.running)"
+    format: number
+    showIf: "{showSummary} != true"
+  stopped:
+    label: komodo.stopped
+    source: containers
+    path: $.stopped
+    format: number
+    showIf: "{showSummary} != true && {showStacks} != true"
+  down:
+    label: komodo.down
+    value: "$stacks.stopped + $stacks.down"
+    format: number
+    showIf: "{showStacks} == true && {showSummary} != true"
+  unhealthy:
+    label: komodo.unhealthy
+    value: "if({showStacks} == true, $stacks.unhealthy, $containers.unhealthy)"
+    format: number
+    showIf: "{showSummary} != true"
+  unknown:
+    label: komodo.unknown
+    value: "if({showStacks} == true, $stacks.unknown, $containers.unknown)"
+    format: number
+    showIf: "{showSummary} != true"

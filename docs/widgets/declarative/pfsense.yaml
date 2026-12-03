@@ -1,0 +1,39 @@
+schemaVersion: 1
+id: pfsense
+options:
+  version: { default: 1, values: [1, 2] }
+  wan: {}
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  system: { path: /api/v1/status/system, when: { version: 1 } }
+  interface: { path: /api/v1/status/interface, when: { version: 1 } }
+  system_v2: { path: /api/v2/status/system, when: { version: 2 } }
+  interface_v2: { path: /api/v2/status/interfaces, query: { limit: 0, offset: 0 }, when: { version: 2 } }
+defaultFields: [load, memory, temp, wanStatus]
+fields:
+  load:
+    label: pfsense.load
+    value: "if({version} == 2, $system_v2.data.cpu_load_avg[0], $system.data.load_avg[0])"
+  memory:
+    label: pfsense.memory
+    value: "if({version} == 2, $system_v2.data.mem_usage, $system.data.mem_usage * 100)"
+    format: percent
+  temp:
+    label: pfsense.temp
+    value: "coalesce($system.data.temp_c, $system_v2.data.temp_c)"
+  wanStatus:
+    label: pfsense.wanStatus
+    value: 'if(pick(coalesce($interface.data, $interface_v2.data), @.hwif == {wan}, @.status) == "up", "pfsense.up", "pfsense.down")'
+    translateRemap: true
+    remap:
+      - { value: pfsense.up, to: pfsense.up }
+      - { value: pfsense.down, to: pfsense.down }
+  wanIP:
+    label: pfsense.wanIP
+    value: "pick(coalesce($interface.data, $interface_v2.data), @.hwif == {wan}, @.ipaddr)"
+  disk:
+    label: pfsense.disk
+    value: "if({version} == 2, $system_v2.data.disk_usage, $system.data.disk_usage * 100)"
+    format: percent

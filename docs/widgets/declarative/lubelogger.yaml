@@ -1,0 +1,34 @@
+schemaVersion: 1
+id: lubelogger
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  vehicles: { path: /api/vehicle/info }
+fields:
+  vehicles:
+    label: lubelogger.vehicles
+    value: "count($, ({vehicleID} == null || @.vehicleData.id == {vehicleID}))"
+    showIf: "{vehicleID} == null"
+  vehicle:
+    label: lubelogger.vehicle
+    value: 'pick($, ({vehicleID} == null || @.vehicleData.id == {vehicleID}), @.vehicleData.year + " " + @.vehicleData.model)'
+    showIf: "{vehicleID} != null"
+  serviceRecords:
+    label: lubelogger.serviceRecords
+    value: "sum($, @.serviceRecordCount, ({vehicleID} == null || @.vehicleData.id == {vehicleID}))"
+  reminders:
+    label: lubelogger.reminders
+    value: "sum($, @.veryUrgentReminderCount + @.urgentReminderCount + @.notUrgentReminderCount, ({vehicleID} == null || @.vehicleData.id == {vehicleID}))"
+  nextReminder:
+    label: lubelogger.nextReminder
+    value: 'coalesce(pick($, ({vehicleID} == null || @.vehicleData.id == {vehicleID}), @.nextReminder.dueDate), "lubelogger.none")'
+    format: date
+    translateRemap: true
+    remap:
+      - { value: lubelogger.none, to: lubelogger.none }
+    showIf: "{vehicleID} != null"
+defaultFields: [vehicles, serviceRecords, reminders]
+defaultFieldsWhen:
+  - when: { vehicleID: true }
+    fields: [vehicle, serviceRecords, reminders, nextReminder]

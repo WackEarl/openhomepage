@@ -1,0 +1,16 @@
+schemaVersion: 1
+id: dispatcharr
+auth:
+  type: login
+  request:
+    path: /api/accounts/token/
+    body: { username: "{username}", password: "{password}" }
+  token: $.access
+  value: "Bearer {token}"
+  ttl: 35000
+requests:
+  channels: { path: /api/channels/channels/ }
+  streams: { path: /proxy/ts/status }
+fields:
+  channels: { label: dispatcharr.channels, value: "count($channels)", format: number }
+  streams: { label: dispatcharr.streams, value: "$streams.count", format: number }

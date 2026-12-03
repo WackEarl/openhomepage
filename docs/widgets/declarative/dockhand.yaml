@@ -1,0 +1,41 @@
+schemaVersion: 1
+id: dockhand
+auth:
+  - when: { key: true }
+    type: bearer
+    token: "{key}"
+options:
+  environment: {}
+requests:
+  stats: { path: /api/dashboard/stats }
+defaultFields: [running, total, cpu, memory]
+fields:
+  running: { label: dockhand.running, source: stats, value: 'if({environment}, pick($, lower(@.name) == lower({environment}) || @.id == {environment}, @.containers.running), sum($, @.containers.running))', format: number }
+  stopped:
+    label: dockhand.stopped
+    source: stats
+    value: 'if({environment}, pick($, lower(@.name) == lower({environment}) || @.id == {environment}, @.containers.total) - pick($, lower(@.name) == lower({environment}) || @.id == {environment}, @.containers.running), sum($, @.containers.total) - sum($, @.containers.running))'
+    format: number
+  paused: { label: dockhand.paused, source: stats, value: 'if({environment}, pick($, lower(@.name) == lower({environment}) || @.id == {environment}, @.containers.paused), sum($, @.containers.paused))', format: number }
+  pending_updates:
+    { label: dockhand.pending_updates, source: stats, value: 'if({environment}, pick($, lower(@.name) == lower({environment}) || @.id == {environment}, @.containers.pendingUpdates), sum($, @.containers.pendingUpdates))', format: number }
+  total: { label: dockhand.total, source: stats, value: 'if({environment}, pick($, lower(@.name) == lower({environment}) || @.id == {environment}, @.containers.total), sum($, @.containers.total))', format: number }
+  cpu:
+    label: dockhand.cpu
+    source: stats
+    value: 'if({environment}, pick($, lower(@.name) == lower({environment}) || @.id == {environment}, @.metrics.cpuPercent), avg($, @.metrics.cpuPercent))'
+    format: percent
+    maximumFractionDigits: 1
+  memory:
+    label: dockhand.memory
+    source: stats
+    value: 'if({environment}, pick($, lower(@.name) == lower({environment}) || @.id == {environment}, @.metrics.memoryPercent), avg($, @.metrics.memoryPercent))'
+    format: percent
+    maximumFractionDigits: 1
+  images: { label: dockhand.images, source: stats, value: 'if({environment}, pick($, lower(@.name) == lower({environment}) || @.id == {environment}, @.images.total), sum($, @.images.total))', format: number }
+  volumes: { label: dockhand.volumes, source: stats, value: 'if({environment}, pick($, lower(@.name) == lower({environment}) || @.id == {environment}, @.volumes.total), sum($, @.volumes.total))', format: number }
+  stacks:
+    label: dockhand.stacks
+    source: stats
+    value: 'if({environment}, pick($, lower(@.name) == lower({environment}) || @.id == {environment}, @.stacks.running), sum($, @.stacks.running)) + " / " + if({environment}, pick($, lower(@.name) == lower({environment}) || @.id == {environment}, @.stacks.total), sum($, @.stacks.total))'
+  events_today: { label: dockhand.events_today, source: stats, value: 'if({environment}, pick($, lower(@.name) == lower({environment}) || @.id == {environment}, @.events.today), sum($, @.events.today))', format: number }

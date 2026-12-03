@@ -1,0 +1,36 @@
+schemaVersion: 1
+id: healthchecks
+options:
+  uuid: {}
+auth:
+  - when: { key: true }
+    type: header
+    name: X-API-Key
+    value: "{key}"
+requests:
+  check: { path: "/api/v3/checks/{uuid}", when: { uuid: true } }
+  checks: { path: /api/v3/checks/, when: { uuid: false } }
+fields:
+  status:
+    label: healthchecks.status
+    showIf: "{uuid}"
+    value: '"healthchecks." + $check.status'
+    translateRemap: true
+    remap:
+      - { value: healthchecks.new, to: healthchecks.new }
+      - { value: healthchecks.up, to: healthchecks.up }
+      - { value: healthchecks.grace, to: healthchecks.grace }
+      - { value: healthchecks.down, to: healthchecks.down }
+      - { value: healthchecks.paused, to: healthchecks.paused }
+  last_ping:
+    label: healthchecks.last_ping
+    showIf: "{uuid}"
+    value: 'coalesce($check.last_ping, "healthchecks.never")'
+  up:
+    label: healthchecks.up
+    showIf: '!{uuid}'
+    value: 'count($checks.checks, @.status == "up")'
+  down:
+    label: healthchecks.down
+    showIf: '!{uuid}'
+    value: 'count($checks.checks, @.status == "down")'

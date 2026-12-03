@@ -1,0 +1,11 @@
+schemaVersion: 1
+id: sonarr
+requests:
+  wanted: { path: /api/v3/wanted/missing, query: { apikey: "{key}" } }
+  queue: { path: /api/v3/queue, query: { apikey: "{key}" } }
+  series: { path: /api/v3/series, query: { apikey: "{key}" } }
+  queue_details: { path: /api/v3/queue/details, query: { apikey: "{key}" } }
+fields:
+  wanted: { label: sonarr.wanted, source: wanted, path: $.totalRecords, format: number }
+  queued: { label: sonarr.queued, source: queue, path: $.totalRecords, format: number }
+  series: { label: sonarr.series, source: series, path: $.length, format: number }

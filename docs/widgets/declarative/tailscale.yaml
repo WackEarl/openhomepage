@@ -1,0 +1,44 @@
+schemaVersion: 1
+id: tailscale
+allowedHosts: [https://api.tailscale.com]
+options:
+  deviceid: {}
+auth:
+  - when: { key: true }
+    type: bearer
+    token: "{key}"
+requests:
+  device: { host: https://api.tailscale.com, path: "/api/v2/device/{deviceid}" }
+defaultFields: [address, last_seen, expires]
+fields:
+  address: { label: tailscale.address, value: "$device.addresses[0]" }
+  last_seen: { label: tailscale.last_seen, value: "$device.lastSeen" }
+  expires: { label: tailscale.expires, value: "$device.expires" }
+  user: { label: tailscale.user, value: "$device.user" }
+  hostname: { label: tailscale.hostname, value: "$device.hostname" }
+  name: { label: tailscale.name, value: "$device.name" }
+  client_version: { label: tailscale.client_version, value: 'coalesce($device.clientVersion, "-")' }
+  os: { label: tailscale.os, value: "$device.os" }
+  created: { label: tailscale.created, value: "$device.created" }
+  authorized:
+    label: tailscale.authorized
+    value: 'if($device.authorized, "tailscale.true", "tailscale.false")'
+    translateRemap: true
+    remap:
+      - { value: tailscale.true, to: tailscale.true }
+      - { value: tailscale.false, to: tailscale.false }
+  is_external:
+    label: tailscale.is_external
+    value: 'if($device.isExternal, "tailscale.true", "tailscale.false")'
+    translateRemap: true
+    remap:
+      - { value: tailscale.true, to: tailscale.true }
+      - { value: tailscale.false, to: tailscale.false }
+  update_available:
+    label: tailscale.update_available
+    value: 'if($device.updateAvailable, "tailscale.true", "tailscale.false")'
+    translateRemap: true
+    remap:
+      - { value: tailscale.true, to: tailscale.true }
+      - { value: tailscale.false, to: tailscale.false }
+  tags: { label: tailscale.tags, value: 'if($device.tags, join($device.tags, ", "), "-")' }

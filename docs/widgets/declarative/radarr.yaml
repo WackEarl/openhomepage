@@ -1,0 +1,19 @@
+schemaVersion: 1
+id: radarr
+requests:
+  movies: { path: /api/v3/movie, query: { apikey: "{key}" } }
+  queue: { path: /api/v3/queue/status, query: { apikey: "{key}" } }
+  queue_details: { path: /api/v3/queue/details, query: { apikey: "{key}" } }
+fields:
+  wanted:
+    label: radarr.wanted
+    source: movies
+    value: "count($, @.monitored == true && @.hasFile == false && @.isAvailable == true)"
+    format: number
+  missing:
+    label: radarr.missing
+    source: movies
+    value: "count($, @.monitored == true && @.hasFile == false)"
+    format: number
+  queued: { label: radarr.queued, source: queue, path: $.totalCount, format: number }
+  movies: { label: radarr.movies, source: movies, value: "count($, @.hasFile == true)", format: number }

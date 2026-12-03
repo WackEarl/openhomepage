@@ -1,0 +1,31 @@
+schemaVersion: 1
+id: ghostfolio
+auth:
+  - when: { key: true }
+    type: bearer
+    token: "{key}"
+requests:
+  today: { path: /api/v2/portfolio/performance, query: { range: 1d } }
+  year: { path: /api/v2/portfolio/performance, query: { range: 1y } }
+  max: { path: /api/v2/portfolio/performance, query: { range: max } }
+  user: { path: /api/v1/user }
+defaultFields: [gross_percent_today, gross_percent_1y, gross_percent_max]
+fields:
+  gross_percent_today:
+    label: ghostfolio.gross_percent_today
+    value: 'if(coalesce($today.performance.netPerformancePercentageWithCurrencyEffect, $today.performance.grossPerformancePercentage, $today.performance.currentGrossPerformancePercent) > 0, "+", "") + coalesce($today.performance.netPerformancePercentageWithCurrencyEffect, $today.performance.grossPerformancePercentage, $today.performance.currentGrossPerformancePercent) * 100'
+    format: percent
+    maximumFractionDigits: 2
+  gross_percent_1y:
+    label: ghostfolio.gross_percent_1y
+    value: 'if(coalesce($year.performance.netPerformancePercentageWithCurrencyEffect, $year.performance.grossPerformancePercentage, $year.performance.currentGrossPerformancePercent) > 0, "+", "") + coalesce($year.performance.netPerformancePercentageWithCurrencyEffect, $year.performance.grossPerformancePercentage, $year.performance.currentGrossPerformancePercent) * 100'
+    format: percent
+    maximumFractionDigits: 2
+  gross_percent_max:
+    label: ghostfolio.gross_percent_max
+    value: 'if(coalesce($max.performance.netPerformancePercentageWithCurrencyEffect, $max.performance.grossPerformancePercentage, $max.performance.currentGrossPerformancePercent) > 0, "+", "") + coalesce($max.performance.netPerformancePercentageWithCurrencyEffect, $max.performance.grossPerformancePercentage, $max.performance.currentGrossPerformancePercent) * 100'
+    format: percent
+    maximumFractionDigits: 2
+  net_worth:
+    label: ghostfolio.net_worth
+    value: 'round($today.performance.currentNetWorth, 2) + " " + coalesce($user.settings.baseCurrency, $user.settings.currency, "")'
