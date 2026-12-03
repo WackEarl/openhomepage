@@ -77,6 +77,25 @@ export function formatValue(t, mapping, rawValue) {
   if (Number.isInteger(mapping?.maximumFractionDigits)) digits.maximumFractionDigits = mapping.maximumFractionDigits;
   if (mapping?.binary === true) digits.binary = true;
 
+  // Tailscale style relative time: the largest unit above 1, rounded up, translated with "<prefix>.<unit>".
+  const relativeTimeText = (later, earlier) => {
+    const prefix = mapping?.relativePrefix;
+    const diff = later - earlier;
+    const units = [
+      ["years", 1000 * 60 * 60 * 24 * 365, 1],
+      ["weeks", 1000 * 60 * 60 * 24 * 7, 1],
+      ["days", 1000 * 60 * 60 * 24, 1],
+      ["hours", 1000 * 60 * 60, 1],
+      ["minutes", 1000 * 60, 1],
+      ["seconds", 1000, 10],
+    ];
+    for (const [unit, length, threshold] of units) {
+      const amount = Math.ceil(diff / length);
+      if (amount > threshold) return t(`${prefix}.${unit}`, { number: amount });
+    }
+    return "Now";
+  };
+
   // Format the value using a known type. A remapped value is already the text to show.
   switch (remapped ? undefined : mapping?.format) {
     case "number":
@@ -88,6 +107,15 @@ export function formatValue(t, mapping, rawValue) {
     case "percent":
       value = t("common.percent", { value, ...digits });
       break;
+    case "numberPercent": {
+      // Two numbers written as "12/345" are shown as "12 (3.46 %)", the number and its share of the total.
+      const [part, total] = String(value).split("/").map(Number);
+      if (Number.isFinite(part) && Number.isFinite(total)) {
+        const percent = !Number.isNaN(part / total) ? (100 * part) / total : 0;
+        value = `${t("common.number", { value: part })} (${t("common.percent", { value: percent, maximumFractionDigits: 2 })})`;
+      }
+      break;
+    }
     case "fraction": {
       // Two numbers written as "12/345" are shown as "12 / 345", each formatted as a number.
       const parts = String(value).split("/");
@@ -125,6 +153,35 @@ export function formatValue(t, mapping, rawValue) {
         timeStyle: mapping?.timeStyle,
       });
       break;
+    case "relativeTime": {
+      // relativeTime with relativeAgo: "<text> ago" for the past, otherwise the text itself (like tailscale).
+      const timestamp = typeof value === "number" ? value : Date.parse(value);
+      if (Number.isNaN(timestamp)) break;
+      const now = Date.now();
+      if (mapping?.relativeAgo === true) {
+        const text = relativeTimeText(now, timestamp);
+        value =
+          text === "Now" ? t(`${mapping.relativePrefix}.now`) : t(`${mapping.relativePrefix}.ago`, { value: text });
+      } else {
+        value = relativeTimeText(timestamp, now);
+      }
+      break;
+    }
+    case "todayTime": {
+      // Like the healthchecks widget: the time for today, otherwise month, day and time.
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) break;
+      const now = new Date();
+      const isToday =
+        date.getFullYear() === now.getFullYear() &&
+        date.getMonth() === now.getMonth() &&
+        date.getDate() === now.getDate();
+      const dateOptions = isToday
+        ? { timeStyle: "short" }
+        : { month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" };
+      value = new Intl.DateTimeFormat(mapping?.locale ?? mapping?.language, dateOptions).format(date);
+      break;
+    }
     case "relativeDate":
       value = t("common.relativeDate", {
         value,

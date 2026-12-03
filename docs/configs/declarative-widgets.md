@@ -120,26 +120,27 @@ fields:
   state: { value: 'if($.online == true, "online", "offline")' }
 ```
 
-| Syntax                                                  | Meaning                                                                                                 |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `$.a.b`, `$["a-b"]`, `$.list[0]`                        | A JSON path in the field's `source`.                                                                    |
-| `$.list[{option}]`                                      | An array index taken from a widget option, `0` when the option is not set.                              |
-| `$name.a.b`                                             | A JSON path in another request.                                                                         |
-| `@.a`                                                   | The current list item, only inside the item arguments of `count`, `sum`, `avg`, `min` and `max`.        |
-| `{name}`                                                | A widget option (see [Options](#options)), empty when it is not set.                                    |
-| `count(list)`, `count(list, condition)`                 | Number of items, or of items for which the condition holds. Objects count their values.                 |
-| `sum(list)`, `sum(list, expression, filter)`            | Sum of the numbers. Also `avg`, `min` and `max`. Items without a number are skipped.                    |
-| `round(x, digits)`, `number(x)`, `lower(x)`, `upper(x)` | Rounding, text to number, upper and lower case.                                                         |
-| `coalesce(a, b, ...)`, `if(condition, a, b)`            | First value that is not empty, and a condition.                                                         |
-| `now()`                                                 | The current time in milliseconds since the epoch.                                                       |
-| `timestamp(x)`                                          | A date text as milliseconds since the epoch, a number stays as it is.                                   |
-| `contains(text, part)`                                  | `true` when the text contains the part.                                                                 |
-| `pick(list, condition, value)`                          | The value expression of the first list item for which the condition holds.                              |
-| `collect(list, @.nested)`                               | The nested lists of all items joined into one list.                                                     |
-| `join(list, ", ")`                                      | The items of a list as text, separated by the given string.                                             |
-| `capitalize(text)`                                      | The text with an upper case first letter.                                                               |
-| `header("request", "x-total-count")`                    | A response header of a named request (both arguments are fixed texts).                                  |
-| `+ - * / %`, `== != < <= > >=`, `&& \|\| !`             | Operators. `+` joins as soon as one side is text. Literals: numbers, `"text"`, `true`, `false`, `null`. |
+| Syntax                                                  | Meaning                                                                                                              |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `$.a.b`, `$["a-b"]`, `$.list[0]`                        | A JSON path in the field's `source`.                                                                                 |
+| `$.list[{option}]`                                      | An array index taken from a widget option, `0` when the option is not set.                                           |
+| `$name.a.b`                                             | A JSON path in another request.                                                                                      |
+| `@.a`                                                   | The current list item, only inside the item arguments of `count`, `sum`, `avg`, `min` and `max`.                     |
+| `{name}`                                                | A widget option (see [Options](#options)), empty when it is not set.                                                 |
+| `count(list)`, `count(list, condition)`                 | Number of items, or of items for which the condition holds. Objects count their values.                              |
+| `sum(list)`, `sum(list, expression, filter)`            | Sum of the numbers. Also `avg`, `min` and `max`. Items without a number are skipped.                                 |
+| `round(x, digits)`, `number(x)`, `lower(x)`, `upper(x)` | Rounding, text to number, upper and lower case.                                                                      |
+| `coalesce(a, b, ...)`, `if(condition, a, b)`            | First value that is not empty, and a condition.                                                                      |
+| `now()`                                                 | The current time in milliseconds since the epoch.                                                                    |
+| `timestamp(x)`                                          | A date text as milliseconds since the epoch, a number stays as it is.                                                |
+| `contains(text, part)`                                  | `true` when the text contains the part.                                                                              |
+| `pick(list, condition, value)`                          | The value expression of the first list item for which the condition holds.                                           |
+| `collect(list, @.nested)`                               | The nested lists of all items joined into one list.                                                                  |
+| `join(list, ", ")`                                      | The items of a list as text, separated by the given string.                                                          |
+| `capitalize(text)`                                      | The text with an upper case first letter.                                                                            |
+| `unitBytes(text)`                                       | A size text with a binary unit (`B`, `K`, `M`, `G`, `T`, `P`), such as `"2.5 M"`, as bytes. `0` for an unknown unit. |
+| `header("request", "x-total-count")`                    | A response header of a named request (both arguments are fixed texts).                                               |
+| `+ - * / %`, `== != < <= > >=`, `&& \|\| !`             | Operators. `+` joins as soon as one side is text. Literals: numbers, `"text"`, `true`, `false`, `null`.              |
 
 A missing value makes a calculation empty (shown as `-`), and so does a division by zero. A list that is missing
 counts as empty only when you say so, for example `coalesce(count($.items), 0)`. The result of an expression is always
@@ -232,11 +233,22 @@ requests:
 | `decimals`, `maximumFractionDigits`, `binary`                                                          | Digits and binary units for the byte, rate and number formats. `decimals` can be an option in braces: `"{precision}"`.            |
 | `translateRemap`                                                                                       | `true`: the `to` of a matching `remap` rule is a translation key, for example `slskd.connected`.                                  |
 | `suffixKey`                                                                                            | A translation key that is appended to the value after a space, for a translated unit such as `evcc.kilowatt`.                     |
+| `relativePrefix`, `relativeAgo`                                                                        | For `format: relativeTime`, see below.                                                                                            |
 
 Missing values are shown as `-`.
 
 A value that matches a `remap` rule is shown as the rule's `to` and is not formatted afterwards, so a remapped
 text such as "none" is not turned into a date.
+
+Formats for values that built-in widgets build themselves:
+
+| `format`        | Value                                | Shown as                                                                                                                                                                                                                                                                 |
+| --------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `todayTime`     | a date text or timestamp             | The short time when it is today (local time), otherwise month, day and time, like the healthchecks widget.                                                                                                                                                               |
+| `relativeTime`  | a date text or timestamp             | A distance in the largest unit above 1, rounded up (`<relativePrefix>.years`, `.weeks`, `.days`, `.hours`, `.minutes`, `.seconds`, like the tailscale widget). With `relativeAgo: true` the distance in the past with `<relativePrefix>.ago`, or `<relativePrefix>.now`. |
+| `numberPercent` | two numbers as text, `"count/total"` | `count (percent)`, both formatted by the translation functions, like the technitium widget. A total of 0 gives 0 %.                                                                                                                                                      |
+
+`todayTime` uses the language of the page unless the field sets `locale`.
 
 ## Security
 
@@ -281,24 +293,19 @@ how a widget runs.
 
 Declared deviations:
 
-| Widget         | Deviation                                                   | Reason                                                                                                                                                            |
-| -------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ghostfolio`   | extra requests; plus sign of `gross_percent_today`          | The user info is always requested, the code widget only requests it for `net_worth`. The plus sign is part of the value text instead of being put in front of it. |
-| `gluetun`      | extra requests                                              | The forwarded port is always requested, the code widget only requests it for `port_forwarded`.                                                                    |
-| `seerr`        | extra requests                                              | `issue/count` is always requested, the code widget only requests it for `issues`.                                                                                 |
-| `immich`       | extra requests                                              | For version 1 both statistics endpoints are requested, the code widget picks one after it has seen the server version.                                            |
-| `evcc`         | formatting of `pv_power` for 0                              | The code widget prints a plain 0 for a power of 0 or less, the definition formats it as a number. Both show 0.                                                    |
-| `lubelogger`   | date style of `nextReminder`                                | The code widget formats the date without a date style, the definition uses the default long date style.                                                           |
-| `pfsense`      | unit style of `temp`; trailing zeros of `memory` and `disk` | The code widget uses a celsius unit style and passes percentages as strings with two decimals.                                                                    |
-| `opendtu`      | unit style of all four blocks                               | The code widget formats numbers with a unit style and appends a unit from the data, the definition appends the unit to the rounded number.                        |
-| `healthchecks` | value of `last_ping` not compared                           | The code widget formats the last ping with its own date options, the definition shows the raw timestamp.                                                          |
-| `sabnzbd`      | value of `rate` not compared                                | The code widget parses the speed text into bytes per second, the definition shows the speed text.                                                                 |
-| `tailscale`    | values of `last_seen` and `expires` not compared            | The code widget shows relative time texts, the definition shows the raw timestamps.                                                                               |
-| `technitium`   | values of the blocks with "count (percent)" not compared    | The code widget formats both parts with translation functions, the definition builds the text from rounded numbers.                                               |
+| Widget       | Deviation                                                   | Reason                                                                                                                                                            |
+| ------------ | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ghostfolio` | extra requests; plus sign of `gross_percent_today`          | The user info is always requested, the code widget only requests it for `net_worth`. The plus sign is part of the value text instead of being put in front of it. |
+| `gluetun`    | extra requests                                              | The forwarded port is always requested, the code widget only requests it for `port_forwarded`.                                                                    |
+| `seerr`      | extra requests                                              | `issue/count` is always requested, the code widget only requests it for `issues`.                                                                                 |
+| `immich`     | extra requests                                              | For version 1 both statistics endpoints are requested, the code widget picks one after it has seen the server version.                                            |
+| `evcc`       | formatting of `pv_power` for 0                              | The code widget prints a plain 0 for a power of 0 or less, the definition formats it as a number. Both show 0.                                                    |
+| `lubelogger` | date style of `nextReminder`                                | The code widget formats the date without a date style, the definition uses the default long date style.                                                           |
+| `pfsense`    | unit style of `temp`; trailing zeros of `memory` and `disk` | The code widget uses a celsius unit style and passes percentages as strings with two decimals.                                                                    |
+| `opendtu`    | unit style of all four blocks                               | The code widget formats numbers with a unit style and appends a unit from the data, the definition appends the unit to the rounded number.                        |
 
-Blocks whose value is not compared are still checked for their label and position. The widgets with a tolerated
-difference that is visible on screen are `healthchecks` (`last_ping`), `sabnzbd` (`rate`), `tailscale` (`last_seen`,
-`expires`) and `technitium`.
+Every declared deviation above is a difference in formatting options or in the number of requests. None of them
+changes what is shown on screen.
 
 Known differences to the code widgets:
 

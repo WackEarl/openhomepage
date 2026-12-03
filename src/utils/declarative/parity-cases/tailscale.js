@@ -19,20 +19,32 @@ const parityCase = {
   type: "tailscale",
   widget: { url: "http://unused.example", key: "tk", deviceid: "123" },
   upstream: ({ path }) => (path === "/api/v2/device/123" ? device : undefined),
-  deviations: {
-    blocks: {
-      "tailscale.last_seen": {
-        ignoreValue: true,
-        reason:
-          'The code widget shows a relative time text such as "3 hours ago" built from translation keys, the definition shows the raw timestamp.',
-      },
-      "tailscale.expires": {
-        ignoreValue: true,
-        reason:
-          'The code widget shows a relative time text built from translation keys, or "never" when key expiry is disabled, the definition shows the raw timestamp.',
-      },
-    },
-  },
 };
+
+const ago = (ms) => new Date(Date.now() - ms).toISOString();
+const later = (ms) => new Date(Date.now() + ms).toISOString();
+const HOUR = 60 * 60 * 1000;
+
+parityCase.runs = [
+  { name: "default", widget: parityCase.widget },
+  ...[
+    ["seconds", 30.5 * 1000],
+    ["minutes", 20.5 * 60 * 1000],
+    ["days", 3.5 * 24 * HOUR],
+    ["weeks", 20.5 * 24 * HOUR],
+    ["years", 800.5 * 24 * HOUR],
+    ["now", 1000],
+  ].map(([name, ms]) => ({
+    name: `last seen ${name}`,
+    widget: parityCase.widget,
+    upstream: ({ path }) =>
+      path === "/api/v2/device/123" ? { ...device, lastSeen: ago(ms), expires: later(ms) } : undefined,
+  })),
+  {
+    name: "key expiry disabled",
+    widget: parityCase.widget,
+    upstream: ({ path }) => (path === "/api/v2/device/123" ? { ...device, keyExpiryDisabled: true } : undefined),
+  },
+];
 
 export default parityCase;

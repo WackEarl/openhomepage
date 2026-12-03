@@ -27,11 +27,16 @@ vi.mock("next-i18next/pages", () => ({
   appWithTranslation: (Component) => Component,
   useTranslation: () => ({
     i18n: { language: "en" },
-    t: (key, opts) => {
-      if (!key.startsWith("common.")) return key;
-      const { value, ...formatOptions } = opts ?? {};
-      const defined = Object.entries(formatOptions).filter(([, option]) => option !== undefined);
+    t: (key, opts, extra) => {
+      const named = [opts, extra].find((arg) => arg && typeof arg === "object");
+      // labels may use a plain default text as second argument; that is not a formatting option
+      if (!key.startsWith("common.") && !named) return key;
+      const { value, ...formatOptions } = named ?? {};
+      const defined = Object.entries(formatOptions).filter(
+        ([name, option]) => option !== undefined && name !== "defaultValue" && name !== "returnObjects",
+      );
       const sorted = Object.fromEntries(defined.sort(([a], [b]) => a.localeCompare(b)));
+      if (!key.startsWith("common.") && defined.length === 0 && value === undefined) return key;
       return `${key}(${value}${defined.length ? `; ${JSON.stringify(sorted)}` : ""})`;
     },
   }),

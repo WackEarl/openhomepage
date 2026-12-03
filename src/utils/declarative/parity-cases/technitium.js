@@ -12,6 +12,7 @@ const stats = {
   totalClients: 15,
 };
 
+const defaultFieldsTechnitium = ["totalQueries", "totalServerFailure", "totalAuthoritative", "totalCached"];
 const composite = [
   "totalNoError",
   "totalServerFailure",
@@ -30,18 +31,17 @@ const parityCase = {
   upstream: ({ path, query }) => {
     return path === "/api/dashboard/stats/get" ? { response: { stats } } : undefined;
   },
-  deviations: {
-    blocks: Object.fromEntries(
-      composite.map((field) => [
-        `technitium.${field}`,
-        {
-          ignoreValue: true,
-          reason:
-            'The code widget shows "count (percent)" where both parts are formatted by the translation functions, the definition builds the same text from rounded numbers without that formatting. Only the value of this block is not compared.',
-        },
-      ]),
-    ),
-  },
+  runs: [
+    { name: "default", widget: { url: "http://technitium.example", key: "tk" } },
+    {
+      name: "all counters",
+      widget: {
+        url: "http://technitium.example",
+        key: "tk",
+        fields: [...defaultFieldsTechnitium, ...composite],
+      },
+    },
+  ],
 };
 
 export default parityCase;

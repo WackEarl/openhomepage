@@ -41,6 +41,7 @@ const FUNCTIONS = {
   collect: { min: 2, max: 2 },
   capitalize: { min: 1, max: 1 },
   join: { min: 2, max: 2 },
+  unitBytes: { min: 1, max: 1 },
 };
 // Functions whose arguments after the first are evaluated once per list item ("@" is the item).
 const ITEM_ARGUMENTS = {
@@ -412,6 +413,17 @@ function call(name, args, context) {
       if (typeof haystack === "string") return typeof needle === "string" && haystack.includes(needle);
       if (Array.isArray(haystack)) return haystack.includes(needle);
       return false;
+    }
+    case "unitBytes": {
+      // unitBytes("2.5 M"): a size text with a binary unit (B, K, M, G, T, P) as a number of bytes.
+      const value = evaluate(args[0], context);
+      if (typeof value !== "string") return null;
+      const units = ["B", "K", "M", "G", "T", "P"];
+      const [number, unit] = value.split(" ");
+      const index = units.indexOf(unit);
+      if (index === -1) return 0;
+      const parsed = parseFloat(number);
+      return Number.isNaN(parsed) ? 0 : parsed * 1024 ** index;
     }
     case "pick": {
       // The "value" expression of the first list item that matches the filter, null if none matches.

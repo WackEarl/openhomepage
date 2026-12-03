@@ -12,8 +12,20 @@ requests:
 defaultFields: [address, last_seen, expires]
 fields:
   address: { label: tailscale.address, value: "$device.addresses[0]" }
-  last_seen: { label: tailscale.last_seen, value: "$device.lastSeen" }
-  expires: { label: tailscale.expires, value: "$device.expires" }
+  last_seen:
+    label: tailscale.last_seen
+    value: "$device.lastSeen"
+    format: relativeTime
+    relativePrefix: tailscale
+    relativeAgo: true
+  expires:
+    label: tailscale.expires
+    value: 'if($device.keyExpiryDisabled, "tailscale.never", $device.expires)'
+    format: relativeTime
+    relativePrefix: tailscale
+    translateRemap: true
+    remap:
+      - { value: tailscale.never, to: tailscale.never }
   user: { label: tailscale.user, value: "$device.user" }
   hostname: { label: tailscale.hostname, value: "$device.hostname" }
   name: { label: tailscale.name, value: "$device.name" }

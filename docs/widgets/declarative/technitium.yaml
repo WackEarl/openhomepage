@@ -17,29 +17,38 @@ fields:
   totalQueries: { label: technitium.totalQueries, value: "coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries)", format: number }
   totalNoError:
     label: technitium.totalNoError
-    value: 'coalesce($stats.response.stats.totalNoError, $stats_node.response.stats.totalNoError) + " (" + round(if(coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries) > 0, 100 * coalesce($stats.response.stats.totalNoError, $stats_node.response.stats.totalNoError) / coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries), 0), 2) + "%)"'
+    value: 'coalesce($stats.response.stats.totalNoError, $stats_node.response.stats.totalNoError) + "/" + coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries)'
+    format: numberPercent
   totalServerFailure:
     label: technitium.totalServerFailure
-    value: 'coalesce($stats.response.stats.totalServerFailure, $stats_node.response.stats.totalServerFailure) + " (" + round(if(coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries) > 0, 100 * coalesce($stats.response.stats.totalServerFailure, $stats_node.response.stats.totalServerFailure) / coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries), 0), 2) + "%)"'
+    value: 'coalesce($stats.response.stats.totalServerFailure, $stats_node.response.stats.totalServerFailure) + "/" + coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries)'
+    format: numberPercent
   totalNxDomain:
     label: technitium.totalNxDomain
-    value: 'coalesce($stats.response.stats.totalNxDomain, $stats_node.response.stats.totalNxDomain) + " (" + round(if(coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries) > 0, 100 * coalesce($stats.response.stats.totalNxDomain, $stats_node.response.stats.totalNxDomain) / coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries), 0), 2) + "%)"'
+    value: 'coalesce($stats.response.stats.totalNxDomain, $stats_node.response.stats.totalNxDomain) + "/" + coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries)'
+    format: numberPercent
   totalRefused:
     label: technitium.totalRefused
-    value: 'coalesce($stats.response.stats.totalRefused, $stats_node.response.stats.totalRefused) + " (" + round(if(coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries) > 0, 100 * coalesce($stats.response.stats.totalRefused, $stats_node.response.stats.totalRefused) / coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries), 0), 2) + "%)"'
+    value: 'coalesce($stats.response.stats.totalRefused, $stats_node.response.stats.totalRefused) + "/" + coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries)'
+    format: numberPercent
   totalAuthoritative:
     label: technitium.totalAuthoritative
-    value: 'coalesce($stats.response.stats.totalAuthoritative, $stats_node.response.stats.totalAuthoritative) + " (" + round(if(coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries) > 0, 100 * coalesce($stats.response.stats.totalAuthoritative, $stats_node.response.stats.totalAuthoritative) / coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries), 0), 2) + "%)"'
+    value: 'coalesce($stats.response.stats.totalAuthoritative, $stats_node.response.stats.totalAuthoritative) + "/" + coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries)'
+    format: numberPercent
   totalRecursive:
     label: technitium.totalRecursive
-    value: 'coalesce($stats.response.stats.totalRecursive, $stats_node.response.stats.totalRecursive) + " (" + round(if(coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries) > 0, 100 * coalesce($stats.response.stats.totalRecursive, $stats_node.response.stats.totalRecursive) / coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries), 0), 2) + "%)"'
+    value: 'coalesce($stats.response.stats.totalRecursive, $stats_node.response.stats.totalRecursive) + "/" + coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries)'
+    format: numberPercent
   totalCached:
     label: technitium.totalCached
-    value: 'coalesce($stats.response.stats.totalCached, $stats_node.response.stats.totalCached) + " (" + round(if(coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries) > 0, 100 * coalesce($stats.response.stats.totalCached, $stats_node.response.stats.totalCached) / coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries), 0), 2) + "%)"'
+    value: 'coalesce($stats.response.stats.totalCached, $stats_node.response.stats.totalCached) + "/" + coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries)'
+    format: numberPercent
   totalBlocked:
     label: technitium.totalBlocked
-    value: 'coalesce($stats.response.stats.totalBlocked, $stats_node.response.stats.totalBlocked) + " (" + round(if(coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries) > 0, 100 * coalesce($stats.response.stats.totalBlocked, $stats_node.response.stats.totalBlocked) / coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries), 0), 2) + "%)"'
+    value: 'coalesce($stats.response.stats.totalBlocked, $stats_node.response.stats.totalBlocked) + "/" + coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries)'
+    format: numberPercent
   totalDropped:
     label: technitium.totalDropped
-    value: 'coalesce($stats.response.stats.totalDropped, $stats_node.response.stats.totalDropped) + " (" + round(if(coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries) > 0, 100 * coalesce($stats.response.stats.totalDropped, $stats_node.response.stats.totalDropped) / coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries), 0), 2) + "%)"'
+    value: 'coalesce($stats.response.stats.totalDropped, $stats_node.response.stats.totalDropped) + "/" + coalesce($stats.response.stats.totalQueries, $stats_node.response.stats.totalQueries)'
+    format: numberPercent
   totalClients: { label: technitium.totalClients, value: "coalesce($stats.response.stats.totalClients, $stats_node.response.stats.totalClients)", format: number }

@@ -5,7 +5,8 @@ requests:
 fields:
   rate:
     label: sabnzbd.rate
-    value: "$queue.queue.speed"
+    value: "unitBytes($queue.queue.speed)"
+    format: byterate
   queue:
     label: sabnzbd.queue
     value: "$queue.queue.noofslots"

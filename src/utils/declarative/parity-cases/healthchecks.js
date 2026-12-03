@@ -15,16 +15,18 @@ const parityCase = {
       upstream: ({ path }) =>
         path === "/api/v3/checks/abc" ? { status: "up", last_ping: "2026-12-01T10:00:00Z" } : undefined,
     },
-  ],
-  deviations: {
-    blocks: {
-      "healthchecks.last_ping": {
-        ignoreValue: true,
-        reason:
-          "The code widget formats the last ping with its own date options (time only for today, month and day otherwise), the definition shows the raw timestamp. Only the value of this block is not compared.",
-      },
+    {
+      name: "one check pinged today",
+      widget: { url: "http://healthchecks.example", key: "hk", uuid: "abc" },
+      upstream: ({ path }) =>
+        path === "/api/v3/checks/abc" ? { status: "up", last_ping: new Date().toISOString() } : undefined,
     },
-  },
+    {
+      name: "one check never pinged",
+      widget: { url: "http://healthchecks.example", key: "hk", uuid: "abc" },
+      upstream: ({ path }) => (path === "/api/v3/checks/abc" ? { status: "new", last_ping: null } : undefined),
+    },
+  ],
 };
 
 export default parityCase;

@@ -26,6 +26,10 @@ fields:
     label: healthchecks.last_ping
     showIf: "{uuid}"
     value: 'coalesce($check.last_ping, "healthchecks.never")'
+    format: todayTime
+    translateRemap: true
+    remap:
+      - { value: healthchecks.never, to: healthchecks.never }
   up:
     label: healthchecks.up
     showIf: '!{uuid}'

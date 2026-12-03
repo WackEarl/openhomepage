@@ -140,4 +140,52 @@ describe("widgets/customapi/utils", () => {
       "common.number(5) t(evcc.kilowatt)",
     );
   });
+
+  describe("declarative formats", () => {
+    const translate = (key, options) =>
+      `${key}${options?.value !== undefined ? `(${options.value})` : ""}${
+        options?.number !== undefined ? `(${options.number})` : ""
+      }`;
+
+    it("todayTime shows the time for today and date plus time for other days", () => {
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 10, 5).toISOString();
+      const other = new Date(2020, 0, 2, 10, 5).toISOString();
+      const field = { format: "todayTime", language: "en" };
+      expect(formatValue(translate, field, today)).toBe(
+        new Intl.DateTimeFormat("en", { timeStyle: "short" }).format(new Date(today)),
+      );
+      expect(formatValue(translate, field, other)).toBe(
+        new Intl.DateTimeFormat("en", { month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).format(
+          new Date(other),
+        ),
+      );
+      expect(formatValue(translate, field, "not a date")).toBe("not a date");
+    });
+
+    it.each([
+      [30.5 * 1000, "tailscale.ago(tailscale.seconds(31))"],
+      [20.5 * 60 * 1000, "tailscale.ago(tailscale.minutes(21))"],
+      [3.5 * 60 * 60 * 1000, "tailscale.ago(tailscale.hours(4))"],
+      [3.5 * 24 * 60 * 60 * 1000, "tailscale.ago(tailscale.days(4))"],
+      [1000, "tailscale.now"],
+    ])("relativeTime with relativeAgo shows the past distance %i", (ms, expected) => {
+      const field = { format: "relativeTime", relativePrefix: "tailscale", relativeAgo: true };
+      expect(formatValue(translate, field, new Date(Date.now() - ms).toISOString())).toBe(expected);
+    });
+
+    it("relativeTime without relativeAgo shows the future distance", () => {
+      const field = { format: "relativeTime", relativePrefix: "tailscale" };
+      expect(formatValue(translate, field, new Date(Date.now() + 20.5 * 24 * 60 * 60 * 1000).toISOString())).toBe(
+        "tailscale.weeks(3)",
+      );
+    });
+
+    it("numberPercent shows a number and its share of a total", () => {
+      const percent = (value) => `percent:${value}`;
+      const both = (key, options) => `${key.replace("common.", "")}:${options.value}`;
+      expect(formatValue(both, { format: "numberPercent" }, "10/1000")).toBe("number:10 (percent:1)");
+      expect(formatValue(percent, { format: "numberPercent" }, "abc")).toBe("abc");
+    });
+  });
 });

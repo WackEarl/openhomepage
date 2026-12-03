@@ -5,7 +5,7 @@ const status = {
 
 const stripUnitStyle = (value) =>
   typeof value === "string"
-    ? value.replace(/; \{"style":"unit"(,"unit":"percent")?\}/, "").replace(/common\.number\((-?[\d.]+)\)/, "$1")
+    ? value.replace(/common\.number\((-?[\d.]+)(; \{"style":"unit"(,"unit":"percent")?\})?\)/, "$1")
     : value;
 
 const parityCase = {

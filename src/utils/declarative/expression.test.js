@@ -230,4 +230,14 @@ describe("declarative/expression", () => {
       expect(() => parseExpression(5)).toThrow(ExpressionError);
     });
   });
+
+  it.each([
+    ['unitBytes("2.5 M")', 2.5 * 1024 * 1024],
+    ['unitBytes("512 B")', 512],
+    ['unitBytes("1.2 G")', 1.2 * 1024 ** 3],
+    ['unitBytes("7 X")', 0],
+    ["unitBytes(5)", null],
+  ])("evaluates %s", (source, expected) => {
+    expect(evaluateExpression(parseExpression(source), {})).toEqual(expected);
+  });
 });

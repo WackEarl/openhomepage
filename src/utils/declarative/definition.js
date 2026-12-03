@@ -29,6 +29,8 @@ const FORMAT_KEYS = [
   "prefix",
   "suffix",
   "suffixKey",
+  "relativePrefix",
+  "relativeAgo",
   "locale",
   "dateStyle",
   "timeStyle",
