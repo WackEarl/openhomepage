@@ -26,22 +26,8 @@ export default function Logo({ options }) {
             >
               <title>openhomepage</title>
               <path d="M256 86 L446 248 H66 Z" style={{ fill: "rgb(var(--color-logo-start))" }} />
-              <rect
-                x="122"
-                y="232"
-                width="268"
-                height="236"
-                rx="22"
-                style={{ fill: "rgb(var(--color-logo-start))" }}
-              />
-              <rect
-                x="148"
-                y="258"
-                width="104"
-                height="88"
-                rx="14"
-                style={{ fill: "rgb(var(--color-logo-stop))" }}
-              />
+              <rect x="122" y="232" width="268" height="236" rx="22" style={{ fill: "rgb(var(--color-logo-start))" }} />
+              <rect x="148" y="258" width="104" height="88" rx="14" style={{ fill: "rgb(var(--color-logo-stop))" }} />
               <rect
                 x="260"
                 y="258"
@@ -58,14 +44,7 @@ export default function Logo({ options }) {
                 rx="14"
                 style={{ fill: "rgb(var(--color-logo-stop) / 0.55)" }}
               />
-              <rect
-                x="260"
-                y="356"
-                width="104"
-                height="88"
-                rx="14"
-                style={{ fill: "rgb(var(--color-logo-stop))" }}
-              />
+              <rect x="260" y="356" width="104" height="88" rx="14" style={{ fill: "rgb(var(--color-logo-stop))" }} />
             </svg>
           </div>
         )}
