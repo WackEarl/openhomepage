@@ -71,4 +71,22 @@ describe("components/favicon", () => {
     vi.unmock("react");
     vi.resetModules();
   });
+
+  it("renders the openhomepage mark using the theme icon colors", () => {
+    const { container } = render(
+      <ColorContext.Provider value={{ color: "slate", setColor: vi.fn() }}>
+        <Favicon />
+      </ColorContext.Provider>,
+    );
+
+    const svg = container.querySelector("svg");
+    expect(svg.getAttribute("aria-label")).toBe("openhomepage");
+    expect(svg.getAttribute("viewBox")).toBe("0 0 512 512");
+    expect(svg.querySelectorAll("rect")).toHaveLength(5);
+    const fills = [...svg.querySelectorAll("path, rect")]
+      .map((el) => `${el.getAttribute("style") || ""} ${el.style.fill}`)
+      .join(" ");
+    expect(fills).toMatch(/#94a3b8|rgb\(\s*148,\s*163,\s*184\s*\)/i);
+    expect(fills).toMatch(/#334155|rgb\(\s*51,\s*65,\s*85\s*\)/i);
+  });
 });

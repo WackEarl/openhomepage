@@ -23,4 +23,16 @@ describe("components/widgets/logo", () => {
     const icon = screen.getByTestId("resolved-icon");
     expect(icon.getAttribute("data-icon")).toBe("mdi:home");
   });
+
+  it("uses the openhomepage mark and theme logo colors as the fallback", () => {
+    const { container } = renderWithProviders(<Logo options={{}} />, { settings: { target: "_self" } });
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg.getAttribute("aria-label")).toBe("openhomepage");
+    expect(svg.getAttribute("viewBox")).toBe("0 0 512 512");
+    const fills = [...svg.querySelectorAll("path, rect")].map((el) => el.getAttribute("style") || "");
+    expect(fills.some((s) => s.includes("--color-logo-start"))).toBe(true);
+    expect(fills.some((s) => s.includes("--color-logo-stop"))).toBe(true);
+    expect(svg.querySelectorAll("rect")).toHaveLength(5);
+  });
 });
