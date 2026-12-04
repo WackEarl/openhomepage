@@ -36,7 +36,7 @@ This fork currently includes the following changes on top of upstream `dev`:
   - **Glances** — default API version is `4` for the service widget and the info widget (Glances 4 removed `/api/3`). Set `version: 3` for Glances 3.
   - **TrueNAS** — default widget version is `2` (WebSocket API; the REST API is deprecated since 25.10 and removed in 27). Set `version: 1` for the legacy REST API.
 - **Audiobookshelf** — requests `/api/libraries?include=stats` (one request instead of one per library) and falls back to the per-library requests for older servers.
-- **UniFi Drive** — optional API key (`key`, sent as `X-API-KEY`) instead of the cookie login.
+- **UniFi Drive** (`type: unifi_drive`) — optional API key (`key`, sent as `X-API-KEY`) instead of the cookie login. That UniFi Drive accepts this header is based on community reports and has not been verified against a device. The UniFi Controller widget (`type: unifi`) is unchanged.
 - **Homebridge** — `fields: ["status"]` now selects the status block.
 - **Other fixes and features** — Home Assistant widget no longer crashes on non-array data, Open-Meteo night icon for clear sky, `data-*` attributes and CSS classes on groups and services, multiple related links on a service card, proxy timeout for hung requests.
 
