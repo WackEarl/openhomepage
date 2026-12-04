@@ -21,3 +21,5 @@ widget:
   password: password
   fields: ["items", "locations", "totalValue"] # optional - default fields shown
 ```
+
+> **Note (openhomepage):** the `labels` block reads the tag count from `totalTags`, which replaced `totalLabels` in Homebox v0.23.0. Older Homebox versions that still return `totalLabels` keep working through a fallback.

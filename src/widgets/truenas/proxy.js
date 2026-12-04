@@ -119,7 +119,7 @@ export default async function truenasProxyHandler(req, res, map) {
     return res.status(204).end();
   }
 
-  const version = Number(widget.version ?? 1);
+  const version = Number(widget.version ?? 2);
   if (Number.isNaN(version) || version < 2) {
     // Use legacy REST proxy for version 1
     return credentialedProxyHandler(req, res, map);

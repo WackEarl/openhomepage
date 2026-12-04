@@ -12,7 +12,7 @@ The Glances widget allows you to monitor the resources (CPU, memory, storage, te
     url: http://host.or.ip:port
     username: user # optional if auth enabled in Glances
     password: pass # optional if auth enabled in Glances
-    version: 4 # required only if running glances v4 or higher, defaults to 3
+    version: 4 # optional, defaults to 4 (Glances 4); set to 3 if you still run Glances 3
     cpu: true # optional, enabled by default, disable by setting to false
     mem: true # optional, enabled by default, disable by setting to false
     cputemp: true # disabled by default

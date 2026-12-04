@@ -94,7 +94,8 @@ export default async function homeboxProxyHandler(req, res) {
   return res.status(200).send({
     items: groupStats?.totalItems,
     locations: groupStats?.totalLocations,
-    labels: groupStats?.totalLabels,
+    // Homebox v0.23.0 renamed totalLabels to totalTags; keep the old name as a fallback for older versions.
+    labels: groupStats?.totalTags ?? groupStats?.totalLabels,
     totalWithWarranty: groupStats?.totalWithWarranty,
     totalValue: groupStats?.totalItemPrice,
     users: groupStats?.totalUsers,
