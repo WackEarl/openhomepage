@@ -9,7 +9,6 @@ on:
 
 env:
   OPEN_IMAGE: ghcr.io/wackearl/openhomepage
-  LEGACY_IMAGE: ghcr.io/wackearl/homepage
 
 permissions: {}
 
@@ -37,17 +36,6 @@ jobs:
           tags: |
             type=raw,value=latest
             type=raw,value=v${{ steps.version.outputs.version }}
-          flavor: |
-            latest=false
-
-      # Compatibility tag for the existing Unraid deployment, which still uses this name.
-      - name: Extract legacy Docker metadata
-        id: meta-legacy
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
-        with:
-          images: ${{ env.LEGACY_IMAGE }}
-          tags: |
-            type=raw,value=v2-beszel
           flavor: |
             latest=false
 
@@ -97,9 +85,7 @@ jobs:
         with:
           context: .
           push: true
-          tags: |
-            ${{ steps.meta.outputs.tags }}
-            ${{ steps.meta-legacy.outputs.tags }}
+          tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             CI=true
@@ -118,10 +104,8 @@ jobs:
           OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
-          for pkg in openhomepage homepage; do
-            gh api --method PUT \
-              -H "Accept: application/vnd.github+json" \
-              "/users/${OWNER}/packages/container/${pkg}/visibility" \
-              -f visibility=public
-            echo "Requested public visibility for ghcr.io/${OWNER}/${pkg}"
-          done
+          gh api --method PUT \
+            -H "Accept: application/vnd.github+json" \
+            "/users/${OWNER}/packages/container/openhomepage/visibility" \
+            -f visibility=public
+          echo "Requested public visibility for ghcr.io/${OWNER}/openhomepage"
