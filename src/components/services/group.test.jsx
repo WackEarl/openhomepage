@@ -105,11 +105,7 @@ describe("components/services/group", () => {
 
   it("handles empty group name in data-group", () => {
     const { container } = render(
-      <ServicesGroup
-        group={{ name: "", services: [], groups: [] }}
-        layout={{}}
-        groupsInitiallyCollapsed={false}
-      />,
+      <ServicesGroup group={{ name: "", services: [], groups: [] }} layout={{}} groupsInitiallyCollapsed={false} />,
     );
 
     const groupDiv = container.querySelector('[data-group=""]');
@@ -205,10 +201,7 @@ describe("components/services/group", () => {
 
   it("handles undefined layout without error", () => {
     const { container } = render(
-      <ServicesGroup
-        group={{ name: "Test", services: [], groups: [] }}
-        groupsInitiallyCollapsed={false}
-      />,
+      <ServicesGroup group={{ name: "Test", services: [], groups: [] }} groupsInitiallyCollapsed={false} />,
     );
 
     const groupDiv = container.querySelector('[data-group="Test"]');
