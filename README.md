@@ -46,11 +46,10 @@ The image built from this repository is published to GHCR:
 
 ```text
 ghcr.io/wackearl/openhomepage:latest
+ghcr.io/wackearl/openhomepage:v2.8.1
 ```
 
-Version tags follow the upstream version with an `-open` suffix, for example `ghcr.io/wackearl/openhomepage:v2.8.0-open`.
-
-A compatibility tag is also published so existing deployments of this fork keep working without an image-name change:
+A compatibility tag is still published for existing Unraid deployments that have not switched the image name:
 
 ```text
 ghcr.io/wackearl/homepage:v2-beszel

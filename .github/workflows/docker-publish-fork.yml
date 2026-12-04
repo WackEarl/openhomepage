@@ -33,12 +33,20 @@ jobs:
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
-          images: |
-            ${{ env.OPEN_IMAGE }}
-            ${{ env.LEGACY_IMAGE }}
+          images: ${{ env.OPEN_IMAGE }}
           tags: |
             type=raw,value=latest
-            type=raw,value=v${{ steps.version.outputs.version }}-open
+            type=raw,value=v${{ steps.version.outputs.version }}
+          flavor: |
+            latest=false
+
+      # Compatibility tag for the existing Unraid deployment, which still uses this name.
+      - name: Extract legacy Docker metadata
+        id: meta-legacy
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
+        with:
+          images: ${{ env.LEGACY_IMAGE }}
+          tags: |
             type=raw,value=v2-beszel
           flavor: |
             latest=false
@@ -89,7 +97,9 @@ jobs:
         with:
           context: .
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          tags: |
+            ${{ steps.meta.outputs.tags }}
+            ${{ steps.meta-legacy.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             CI=true
