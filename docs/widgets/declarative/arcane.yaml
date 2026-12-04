@@ -1,0 +1,42 @@
+schemaVersion: 1
+id: arcane
+options:
+  version: { default: 1, values: [1, 2] }
+auth: { type: header, name: X-API-Key, value: "{key}" }
+requests:
+  containers: { path: "/api/environments/{env}/containers/counts", when: { version: 1 } }
+  images: { path: "/api/environments/{env}/images/counts", when: { version: 1 } }
+  updates: { path: "/api/environments/{env}/image-updates/summary", when: { version: 1 } }
+  containers_v2: { path: "/api/agents/{env}/containers/counts", when: { version: 2 } }
+  images_v2: { path: "/api/agents/{env}/images/counts", when: { version: 2 } }
+  updates_v2: { path: "/api/agents/{env}/images/updates/summary", when: { version: 2 } }
+defaultFields: [running, stopped, total, image_updates]
+fields:
+  running:
+    label: docker.running
+    value: coalesce($containers.data.runningContainers, $containers_v2.data.runningContainers, 0)
+    format: number
+  stopped:
+    label: dockhand.stopped
+    value: coalesce($containers.data.stoppedContainers, $containers_v2.data.stoppedContainers, 0)
+    format: number
+  total:
+    label: dockhand.total
+    value: coalesce($containers.data.totalContainers, $containers_v2.data.totalContainers, 0)
+    format: number
+  images:
+    label: arcane.images
+    value: coalesce($images.data.totalImages, $images_v2.data.totalImages, 0)
+    format: number
+  images_used:
+    label: resources.used
+    value: coalesce($images.data.imagesInuse, $images_v2.data.imagesInuse, 0)
+    format: number
+  images_unused:
+    label: arcane.images_unused
+    value: coalesce($images.data.imagesUnused, $images_v2.data.imagesUnused, 0)
+    format: number
+  image_updates:
+    label: arcane.image_updates
+    value: coalesce($updates.data.imagesWithUpdates, $updates_v2.data.imagesWithUpdates, 0)
+    format: number

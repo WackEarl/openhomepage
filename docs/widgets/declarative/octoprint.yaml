@@ -1,0 +1,15 @@
+schemaVersion: 1
+id: octoprint
+requests:
+  printer: { path: /api/printer, query: { apikey: "{key}" } }
+  job: { path: /api/job, query: { apikey: "{key}" } }
+fields:
+  printer_state: { label: octoprint.printer_state, source: printer, path: $.state.text }
+  temp_tool: { label: octoprint.temp_tool, source: printer, path: $.temperature.tool0.actual, suffix: "°C" }
+  temp_bed: { label: octoprint.temp_bed, source: printer, path: $.temperature.bed.actual, suffix: "°C" }
+  job_completion:
+    label: octoprint.job_completion
+    source: job
+    value: 'round($.progress.completion, 2) + "%"'
+    showIf: >-
+      $printer.state.text == "Printing" || $printer.state.text == "Paused" || $printer.state.text == "Pausing" || $printer.state.text == "Resuming"

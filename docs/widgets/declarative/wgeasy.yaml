@@ -1,0 +1,29 @@
+schemaVersion: 1
+id: wgeasy
+options:
+  version: { default: 1, values: [1, 2] }
+  threshold: { default: 2 }
+auth:
+  - when: { username: true, password: true }
+    type: basic
+  - when: { password: true }
+    type: header
+    name: Authorization
+    value: "{password}"
+defaultFields: [connected, enabled, total]
+requests:
+  client: { path: /api/wireguard/client, when: { version: 1 } }
+  client_v2: { path: /api/client, when: { version: 2 } }
+fields:
+  connected:
+    label: wgeasy.connected
+    value: 'count(coalesce($client, $client_v2), now() - timestamp(@.latestHandshakeAt) < {threshold} * 60000)'
+  enabled:
+    label: wgeasy.enabled
+    value: "count(coalesce($client, $client_v2), @.enabled == true)"
+  disabled:
+    label: wgeasy.disabled
+    value: "count(coalesce($client, $client_v2)) - count(coalesce($client, $client_v2), @.enabled == true)"
+  total:
+    label: wgeasy.total
+    value: "count(coalesce($client, $client_v2))"

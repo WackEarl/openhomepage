@@ -1,0 +1,17 @@
+schemaVersion: 1
+id: scrutiny
+requests:
+  summary: { path: /api/summary }
+  settings: { path: /api/settings }
+fields:
+  passed:
+    label: scrutiny.passed
+    value: >-
+      count($summary.data.summary, !@.device.archived) - count($summary.data.summary, !@.device.archived && ((@.device.device_status > 0 && @.device.device_status <= 3 && $settings.settings.metrics.status_threshold == 3) || @.device.device_status == $settings.settings.metrics.status_threshold || @.device.device_status == 3)) - count($summary.data.summary, !@.device.archived && (@.device.device_status < 0 || @.device.device_status > 3))
+  failed:
+    label: scrutiny.failed
+    value: >-
+      count($summary.data.summary, !@.device.archived && ((@.device.device_status > 0 && @.device.device_status <= 3 && $settings.settings.metrics.status_threshold == 3) || @.device.device_status == $settings.settings.metrics.status_threshold || @.device.device_status == 3))
+  unknown:
+    label: scrutiny.unknown
+    value: 'count($summary.data.summary, !@.device.archived && (@.device.device_status < 0 || @.device.device_status > 3))'

@@ -1,0 +1,23 @@
+schemaVersion: 1
+id: audiobookshelf
+auth: { type: bearer, token: "{key}" }
+requests:
+  # The stats of every library come inline, so one request replaces the per-library stats requests.
+  libraries: { path: /api/libraries, query: { include: stats } }
+fields:
+  podcasts:
+    label: audiobookshelf.podcasts
+    value: 'sum($.libraries, @.stats.totalItems, @.mediaType == "podcast")'
+    format: number
+  podcastsDuration:
+    label: audiobookshelf.podcastsDuration
+    value: 'sum($.libraries, @.stats.totalDuration, @.mediaType == "podcast")'
+    format: duration
+  books:
+    label: audiobookshelf.books
+    value: 'sum($.libraries, @.stats.totalItems, @.mediaType == "book")'
+    format: number
+  booksDuration:
+    label: audiobookshelf.booksDuration
+    value: 'sum($.libraries, @.stats.totalDuration, @.mediaType == "book")'
+    format: duration

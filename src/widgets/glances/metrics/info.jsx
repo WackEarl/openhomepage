@@ -75,8 +75,8 @@ const defaultSystemInterval = 30000; // This data (OS, hostname, distribution) i
 
 export default function Component({ service }) {
   const { widget } = service;
-  const { chart, refreshInterval = defaultInterval, version = 3 } = widget;
-  const apiVersion = parseVersionForUrl(version, 3);
+  const { chart, refreshInterval = defaultInterval, version = 4 } = widget;
+  const apiVersion = parseVersionForUrl(version, 4);
 
   const { data: quicklookData, errorL: quicklookError } = useWidgetAPI(service.widget, `${apiVersion}/quicklook`, {
     refreshInterval,

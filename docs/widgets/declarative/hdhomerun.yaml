@@ -1,0 +1,22 @@
+schemaVersion: 1
+id: hdhomerun
+options:
+  tuner: { default: 0 }
+defaultFields: [channels, hd]
+requests:
+  lineup: { path: /lineup.json }
+  status: { path: /status.json }
+fields:
+  channels: { label: hdhomerun.channels, source: lineup, path: $.length }
+  hd: { label: hdhomerun.hd, source: lineup, value: 'count($, @.HD == 1)' }
+  tunerCount:
+    label: hdhomerun.tunerCount
+    source: status
+    value: 'count($, @.VctNumber != null) + " / " + $.length'
+  channelNumber: { label: hdhomerun.channelNumber, source: status, path: "$[{tuner}].VctNumber" }
+  channelNetwork: { label: hdhomerun.channelNetwork, source: status, path: "$[{tuner}].VctName" }
+  signalStrength: { label: hdhomerun.signalStrength, source: status, path: "$[{tuner}].SignalStrengthPercent" }
+  signalQuality: { label: hdhomerun.signalQuality, source: status, path: "$[{tuner}].SignalQualityPercent" }
+  symbolQuality: { label: hdhomerun.symbolQuality, source: status, path: "$[{tuner}].SymbolQualityPercent" }
+  clientIP: { label: hdhomerun.clientIP, source: status, path: "$[{tuner}].TargetIP" }
+  networkRate: { label: hdhomerun.networkRate, source: status, path: "$[{tuner}].NetworkRate" }

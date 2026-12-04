@@ -1,0 +1,14 @@
+schemaVersion: 1
+id: gatus
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  status: { path: /api/v1/endpoints/statuses }
+fields:
+  up: { label: gatus.up, value: "count($, @.results[-1].success == true)", format: number }
+  down: { label: gatus.down, value: "count($, @.results[-1].success != true)", format: number }
+  uptime:
+    label: gatus.uptime
+    value: "round(sum($, count(@.results, @.success == true)) / sum($, count(@.results)) * 100, 1)"
+    format: percent

@@ -1,0 +1,9 @@
+schemaVersion: 1
+id: myspeed
+auth: { type: header, name: Password, value: "{password}" }
+requests:
+  info: { path: /api/speedtests, query: { limit: 1 } }
+fields:
+  download: { label: myspeed.download, value: "$[0].download * 1000000", format: bitrate, decimals: 2 }
+  upload: { label: myspeed.upload, value: "$[0].upload * 1000000", format: bitrate, decimals: 2 }
+  ping: { label: myspeed.ping, path: "$[0].ping", format: ms }

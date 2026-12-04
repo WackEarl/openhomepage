@@ -1,0 +1,12 @@
+schemaVersion: 1
+id: channelsdvrserver
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  status: { path: /dvr }
+fields:
+  shows: { label: channelsdvrserver.shows, path: $.stats.groups, format: number }
+  recordings: { label: channelsdvrserver.recordings, path: $.stats.files, format: number }
+  scheduled: { label: channelsdvrserver.scheduled, path: $.stats.jobs, format: number }
+  passes: { label: channelsdvrserver.passes, path: $.stats.rules, format: number }

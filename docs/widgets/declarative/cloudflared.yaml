@@ -1,0 +1,21 @@
+schemaVersion: 1
+id: cloudflared
+allowedHosts:
+  - https://api.cloudflare.com
+auth:
+  - when: { key: true }
+    type: bearer
+    token: "{key}"
+requests:
+  tunnel:
+    host: https://api.cloudflare.com
+    path: "/client/v4/accounts/{accountid}/cfd_tunnel/{tunnelid}"
+  connections:
+    host: https://api.cloudflare.com
+    path: "/client/v4/accounts/{accountid}/cfd_tunnel/{tunnelid}/connections"
+fields:
+  status: { label: cloudflared.status, source: tunnel, value: "capitalize($.result.status)" }
+  origin_ip:
+    label: cloudflared.origin_ip
+    source: connections
+    value: 'pick(collect($.result, @.conns), @.origin_ip != null, @.origin_ip)'

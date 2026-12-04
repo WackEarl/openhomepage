@@ -62,6 +62,10 @@ vi.mock("widgets/widgets", () => ({
   },
 }));
 
+const declarative = vi.hoisted(() => ({ hasDefinition: vi.fn(() => false), handler: vi.fn() }));
+vi.mock("utils/declarative/definition", () => ({ hasDefinition: declarative.hasDefinition }));
+vi.mock("utils/declarative/handler", () => ({ default: declarative.handler }));
+
 import servicesProxy from "pages/api/services/proxy";
 
 function createMockRes() {
@@ -375,5 +379,47 @@ describe("pages/api/services/proxy", () => {
 
     expect(res.statusCode).toBe(500);
     expect(res.body).toEqual({ error: "Unexpected error" });
+  });
+
+  it("falls back to the declarative handler when a definition exists for the type", async () => {
+    getServiceWidget.mockResolvedValue({ type: "wiki" });
+    declarative.hasDefinition.mockImplementation((type) => type === "wiki");
+    declarative.handler.mockImplementation(async (_req, res) => res.status(200).json({ values: {} }));
+
+    const req = { method: "GET", query: { group: "g", service: "s", index: "0" } };
+    const res = createMockRes();
+
+    await servicesProxy(req, res);
+
+    expect(declarative.handler).toHaveBeenCalled();
+    expect(res.statusCode).toBe(200);
+  });
+
+  it("does not expose arbitrary endpoints of declarative widgets", async () => {
+    getServiceWidget.mockResolvedValue({ type: "wiki" });
+    declarative.hasDefinition.mockImplementation((type) => type === "wiki");
+
+    const req = { method: "GET", query: { group: "g", service: "s", index: "0", endpoint: "api/users" } };
+    const res = createMockRes();
+
+    await servicesProxy(req, res);
+
+    expect(declarative.handler).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(403);
+  });
+
+  it("prefers code widgets over declarative definitions of the same type", async () => {
+    getServiceWidget.mockResolvedValue({ type: "linkwarden" });
+    declarative.hasDefinition.mockReturnValue(true);
+    handlerFn.handler.mockImplementation(async (_req, res) => res.status(200).json({ code: true }));
+
+    const req = { method: "GET", query: { group: "g", service: "s", index: "0" } };
+    const res = createMockRes();
+
+    await servicesProxy(req, res);
+
+    expect(declarative.handler).not.toHaveBeenCalled();
+    expect(res.body).toEqual({ code: true });
+    declarative.hasDefinition.mockReturnValue(false);
   });
 });

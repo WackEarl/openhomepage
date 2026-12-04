@@ -1,0 +1,33 @@
+# Declarative Beszel widget for one system, selected by its name, equivalent to the built-in
+# "beszel" widget with systemId set to the system name. Copy to config/widgets/<type>.yaml and use
+# the same name as "id" and as the widget "type".
+#
+# services.yaml options: url, username (email), password, systemName.
+# If no system has that name the fields show "-" (and the widget logs in again on each refresh,
+# because an empty list is also how PocketBase answers an expired token).
+schemaVersion: 1
+id: beszel-system
+auth:
+  type: login
+  request:
+    path: /api/collections/_superusers/auth-with-password
+    body: { identity: "{username}", password: "{password}" }
+  token: $.token
+  value: "Bearer {token}"
+  retryStatus: [400, 401, 403]
+  retryIfEmpty: { source: system, path: $.items }
+requests:
+  system:
+    path: /api/collections/systems/records
+    query: { page: 1, perPage: 1, filter: "name='{systemName}'" }
+fields:
+  name: { label: beszel.name, path: "$.items[0].name" }
+  status: { label: beszel.status, path: "$.items[0].status" }
+  cpu: { label: beszel.cpu, path: "$.items[0].info.cpu", format: percent }
+  memory: { label: beszel.memory, path: "$.items[0].info.mp", format: percent }
+  disk: { label: beszel.disk, path: "$.items[0].info.dp", format: percent }
+  temp: { label: beszel.temp, path: "$.items[0].info.dt", format: float, suffix: "°C" }
+  load: { label: beszel.load, path: "$.items[0].info.la[0]", format: float }
+  uptime: { label: beszel.uptime, path: "$.items[0].info.u", format: duration }
+  agent: { label: beszel.agent, path: "$.items[0].info.v" }
+defaultFields: [name, status, cpu, memory]

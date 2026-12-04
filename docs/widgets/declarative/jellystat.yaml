@@ -1,0 +1,12 @@
+schemaVersion: 1
+id: jellystat
+options:
+  days: { default: 30 }
+auth: { type: header, name: X-API-Token, value: "{key}" }
+requests:
+  views: { path: /stats/getViewsByLibraryType, query: { days: "{days}" } }
+fields:
+  songs: { label: jellystat.songs, path: $.Audio }
+  movies: { label: jellystat.movies, path: $.Movie }
+  episodes: { label: jellystat.episodes, path: $.Series }
+  other: { label: jellystat.other, path: $.Other }

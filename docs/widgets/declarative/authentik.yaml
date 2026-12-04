@@ -1,0 +1,34 @@
+schemaVersion: 1
+id: authentik
+options:
+  version: { default: 1, values: [1, 2] }
+auth:
+  - when: { key: true }
+    type: bearer
+    token: "{key}"
+requests:
+  users: { path: /api/v3/core/users/, query: { page_size: 1 } }
+  logins: { path: /api/v3/events/events/per_month/, query: { action: login }, when: { version: 1 } }
+  failed: { path: /api/v3/events/events/per_month/, query: { action: login_failed }, when: { version: 1 } }
+  volume:
+    path: /api/v3/events/events/volume/
+    query: { actions: [login, login_failed, authorize_application], history_days: 1 }
+    when: { version: 2 }
+fields:
+  users:
+    label: authentik.users
+    value: "$users.pagination.count"
+    format: number
+  loginsLast24H:
+    label: authentik.loginsLast24H
+    value: 'if({version} == 2, sum($volume, @.count, @.action == "login"), sum($logins, @.y_cord, timestamp(@.x_cord) >= now() - 86400000))'
+    format: number
+  failedLoginsLast24H:
+    label: authentik.failedLoginsLast24H
+    value: 'if({version} == 2, sum($volume, @.count, @.action == "login_failed"), sum($failed, @.y_cord, timestamp(@.x_cord) >= now() - 86400000))'
+    format: number
+  authorizationsLast24H:
+    label: authentik.authorizationsLast24H
+    showIf: "{version} == 2"
+    value: 'sum($volume, @.count, @.action == "authorize_application")'
+    format: number

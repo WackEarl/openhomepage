@@ -46,7 +46,14 @@ export default async function audiobookshelfProxyHandler(req, res) {
 
   try {
     const url = new URL(formatApiCall(apiURL, { endpoint, ...widget }));
+    // Ask for the stats inline (Audiobookshelf >= 2.19). Older servers ignore the parameter and
+    // return the libraries without stats; then fall back to one stats request per library.
+    url.searchParams.set("include", "stats");
     const libraryData = await retrieveFromAPI(url, widget.key);
+
+    if (libraryData.libraries.every((l) => l.stats?.totalItems !== undefined)) {
+      return res.status(200).send(libraryData.libraries);
+    }
 
     const libraryStats = await Promise.all(
       libraryData.libraries.map(async (l) => {

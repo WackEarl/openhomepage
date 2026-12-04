@@ -1,0 +1,13 @@
+schemaVersion: 1
+id: karakeep
+auth: { type: bearer, token: "{key}" }
+requests:
+  stats: { path: /api/v1/users/me/stats }
+defaultFields: [bookmarks, favorites, archived, highlights]
+fields:
+  bookmarks: { label: karakeep.bookmarks, path: $.numBookmarks, format: number }
+  favorites: { label: karakeep.favorites, path: $.numFavorites, format: number }
+  archived: { label: karakeep.archived, path: $.numArchived, format: number }
+  highlights: { label: karakeep.highlights, path: $.numHighlights, format: number }
+  lists: { label: karakeep.lists, path: $.numLists, format: number }
+  tags: { label: karakeep.tags, path: $.numTags, format: number }

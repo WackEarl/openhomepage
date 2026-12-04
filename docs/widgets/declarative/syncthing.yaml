@@ -1,0 +1,22 @@
+schemaVersion: 1
+id: syncthing
+auth: { type: header, name: X-API-Key, value: "{key}" }
+requests:
+  connections: { path: /rest/system/connections }
+  completion: { path: /rest/db/completion }
+  error: { path: /rest/system/error }
+fields:
+  connected:
+    label: syncthing.connected
+    source: connections
+    value: 'count($.connections, @.connected) + "/" + count($.connections)'
+    format: fraction
+  synced: { label: syncthing.synced, source: completion, path: $.completion, format: percent }
+  errors: { label: syncthing.errors, source: error, value: "coalesce(count($.errors), 0)", format: number }
+  storage:
+    label: syncthing.storage
+    source: completion
+    path: $.globalBytes
+    format: bytes
+    maximumFractionDigits: 1
+    binary: true

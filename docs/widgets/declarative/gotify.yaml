@@ -1,0 +1,11 @@
+schemaVersion: 1
+id: gotify
+auth: { type: header, name: X-gotify-Key, value: "{key}" }
+requests:
+  application: { path: /application }
+  client: { path: /client }
+  message: { path: /message }
+fields:
+  apps: { label: gotify.apps, source: application, path: $.length }
+  clients: { label: gotify.clients, source: client, path: $.length }
+  messages: { label: gotify.messages, source: message, path: $.messages.length }

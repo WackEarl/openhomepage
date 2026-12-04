@@ -1,0 +1,12 @@
+schemaVersion: 1
+id: calibreweb
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  stats: { path: /opds/stats }
+fields:
+  books: { label: calibreweb.books, path: $.books, format: number }
+  authors: { label: calibreweb.authors, path: $.authors, format: number }
+  categories: { label: calibreweb.categories, path: $.categories, format: number }
+  series: { label: calibreweb.series, path: $.series, format: number }

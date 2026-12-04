@@ -1,0 +1,15 @@
+schemaVersion: 1
+id: romm
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  statistics: { path: /api/stats }
+defaultFields: [platforms, totalRoms, saves, states]
+fields:
+  platforms: { label: romm.platforms, path: $.PLATFORMS, format: number }
+  totalRoms: { label: romm.totalRoms, path: $.ROMS, format: number }
+  saves: { label: romm.saves, path: $.SAVES, format: number }
+  states: { label: romm.states, path: $.STATES, format: number }
+  screenshots: { label: romm.screenshots, path: $.SCREENSHOTS, format: number }
+  totalfilesize: { label: romm.totalfilesize, value: "coalesce($.FILESIZE, $.TOTAL_FILESIZE_BYTES)", format: bytes }

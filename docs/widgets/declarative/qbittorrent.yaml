@@ -1,0 +1,18 @@
+schemaVersion: 1
+id: qbittorrent
+# API key authentication (qBittorrent >= 5.2, Authorization: Bearer). The cookie login with user name
+# and password of the built-in widget is not covered by this definition, and neither is the optional
+# list of leeching torrents (enableLeechProgress), which is a list and not a block.
+auth:
+  type: bearer
+  token: "{key}"
+requests:
+  torrents: { path: /api/v2/torrents/info }
+fields:
+  leech:
+    label: qbittorrent.leech
+    value: "count($) - count($, @.progress == 1)"
+    format: number
+  download: { label: qbittorrent.download, value: "sum($, @.dlspeed)", format: bibyterate, decimals: 1 }
+  seed: { label: qbittorrent.seed, value: "count($, @.progress == 1)", format: number }
+  upload: { label: qbittorrent.upload, value: "sum($, @.upspeed)", format: bibyterate, decimals: 1 }

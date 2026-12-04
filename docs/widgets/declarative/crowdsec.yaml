@@ -1,0 +1,26 @@
+schemaVersion: 1
+id: crowdsec
+# Crowdsec rejects requests without a user agent.
+headers: { User-Agent: Mozilla/5.0 }
+auth:
+  type: login
+  request:
+    path: /v1/watchers/login
+    body: { machine_id: "{username}", password: "{password}", scenarios: [] }
+  token: $.token
+  # The built-in widget uses the expiry time of the login response. Crowdsec tokens last one hour.
+  ttl: 3000
+  retryStatus: [401]
+requests:
+  alerts:
+    path: /v1/alerts
+    query: { limit: 500, since: 24h, with_decisions: false, include_capi: false }
+  bans:
+    path: /v1/alerts
+    query: { decision_type: ban, include_capi: false, has_active_decision: 1, with_decisions: false }
+fields:
+  alerts:
+    label: crowdsec.alerts
+    source: alerts
+    value: 'if(coalesce(count($), 0) >= 500, coalesce(count($), 0) + "+", coalesce(count($), 0))'
+  bans: { label: crowdsec.bans, source: bans, value: "coalesce(count($), 0)", format: number }

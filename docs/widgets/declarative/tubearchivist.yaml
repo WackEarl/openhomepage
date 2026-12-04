@@ -1,0 +1,13 @@
+schemaVersion: 1
+id: tubearchivist
+auth: { type: header, name: Authorization, value: "Token {key}" }
+requests:
+  downloads: { path: /api/stats/download }
+  videos: { path: /api/stats/video }
+  channels: { path: /api/stats/channel }
+  playlists: { path: /api/stats/playlist }
+fields:
+  downloads: { label: tubearchivist.downloads, source: downloads, value: "coalesce($.pending, 0)", format: number }
+  videos: { label: tubearchivist.videos, source: videos, value: "coalesce($.doc_count, 0)", format: number }
+  channels: { label: tubearchivist.channels, source: channels, value: "coalesce($.doc_count, 0)", format: number }
+  playlists: { label: tubearchivist.playlists, source: playlists, value: "coalesce($.doc_count, 0)", format: number }

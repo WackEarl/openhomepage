@@ -1,0 +1,24 @@
+schemaVersion: 1
+id: mealie
+options:
+  version: { default: 1, values: [1, 2] }
+auth: { type: bearer, token: "{key}" }
+requests:
+  statistics_v1: { path: /api/groups/statistics, when: { version: 1 } }
+  statistics_v2: { path: /api/households/statistics, when: { version: 2 } }
+fields:
+  recipes:
+    {
+      label: mealie.recipes,
+      value: "coalesce($statistics_v1.totalRecipes, $statistics_v2.totalRecipes)",
+      format: number,
+    }
+  users:
+    { label: mealie.users, value: "coalesce($statistics_v1.totalUsers, $statistics_v2.totalUsers)", format: number }
+  categories:
+    {
+      label: mealie.categories,
+      value: "coalesce($statistics_v1.totalCategories, $statistics_v2.totalCategories)",
+      format: number,
+    }
+  tags: { label: mealie.tags, value: "coalesce($statistics_v1.totalTags, $statistics_v2.totalTags)", format: number }

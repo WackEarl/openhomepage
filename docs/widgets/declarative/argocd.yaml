@@ -1,0 +1,29 @@
+schemaVersion: 1
+id: argocd
+auth: { type: bearer, token: "{key}" }
+requests:
+  applications: { path: /api/v1/applications }
+defaultFields: [apps, synced, outOfSync, healthy]
+fields:
+  apps: { label: argocd.apps, path: $.items.length }
+  synced:
+    label: argocd.synced
+    value: 'count($.items, lower(@.status.sync.status) == "synced" || lower(@.status.health.status) == "synced")'
+  outOfSync:
+    label: argocd.outOfSync
+    value: 'count($.items, lower(@.status.sync.status) == "outofsync" || lower(@.status.health.status) == "outofsync")'
+  healthy:
+    label: argocd.healthy
+    value: 'count($.items, lower(@.status.sync.status) == "healthy" || lower(@.status.health.status) == "healthy")'
+  degraded:
+    label: argocd.degraded
+    value: 'count($.items, lower(@.status.sync.status) == "degraded" || lower(@.status.health.status) == "degraded")'
+  progressing:
+    label: argocd.progressing
+    value: 'count($.items, lower(@.status.sync.status) == "progressing" || lower(@.status.health.status) == "progressing")'
+  missing:
+    label: argocd.missing
+    value: 'count($.items, lower(@.status.sync.status) == "missing" || lower(@.status.health.status) == "missing")'
+  suspended:
+    label: argocd.suspended
+    value: 'count($.items, lower(@.status.sync.status) == "suspended" || lower(@.status.health.status) == "suspended")'

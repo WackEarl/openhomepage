@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: plantit
+auth: { type: header, name: Key, value: "{key}" }
+requests:
+  stats: { path: /api/stats }
+fields:
+  events: { label: plantit.events, path: $.diaryEntryCount, format: number }
+  plants: { label: plantit.plants, path: $.plantCount, format: number }
+  photos: { label: plantit.photos, path: $.imageCount, format: number }
+  species: { label: plantit.species, path: $.botanicalInfoCount, format: number }

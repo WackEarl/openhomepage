@@ -11,8 +11,8 @@ const defaultInterval = 1000;
 export default function Component({ service }) {
   const { t } = useTranslation();
   const { widget } = service;
-  const { chart, refreshInterval = defaultInterval, version = 3 } = widget;
-  const apiVersion = parseVersionForUrl(version, 3);
+  const { chart, refreshInterval = defaultInterval, version = 4 } = widget;
+  const apiVersion = parseVersionForUrl(version, 4);
   const [, fsName] = widget.metric.split("fs:");
   const diskUnits = widget.diskUnits === "bbytes" ? "common.bbytes" : "common.bytes";
 

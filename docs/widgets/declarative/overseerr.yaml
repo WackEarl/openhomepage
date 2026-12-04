@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: overseerr
+auth: { type: header, name: X-API-Key, value: "{key}" }
+requests:
+  counts: { path: /api/v1/request/count }
+fields:
+  pending: { label: overseerr.pending, path: $.pending, format: number }
+  processing: { label: overseerr.processing, path: $.processing, format: number }
+  approved: { label: overseerr.approved, path: $.approved, format: number }
+  available: { label: overseerr.available, path: $.available, format: number }

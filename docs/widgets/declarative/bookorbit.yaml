@@ -1,0 +1,22 @@
+schemaVersion: 1
+id: bookorbit
+auth:
+  type: login
+  request:
+    path: /api/v1/auth/login
+    body: { username: "{username}", password: "{password}", clientKind: native, deviceLabel: Homepage }
+  token: $.accessToken
+  value: "Bearer {token}"
+  ttl: 35000
+  retryStatus: [401, 403]
+requests:
+  library: { path: /api/v1/statistics/summary }
+  reading: { path: /api/v1/user-statistics/summary }
+defaultFields: [books, authors, reading, finished]
+fields:
+  books: { label: bookorbit.books, value: "$library.totalBooks", format: number }
+  authors: { label: bookorbit.authors, value: "$library.totalAuthors", format: number }
+  series: { label: bookorbit.series, value: "$library.totalSeries", format: number }
+  storage: { label: bookorbit.storage, value: "$library.totalStorageBytes", format: bbytes, maximumFractionDigits: 1 }
+  reading: { label: bookorbit.reading, value: "$reading.inProgressBooks", format: number }
+  finished: { label: bookorbit.finished, value: "$reading.completedBooks", format: number }

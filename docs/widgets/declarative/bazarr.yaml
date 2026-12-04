@@ -1,0 +1,11 @@
+schemaVersion: 1
+id: bazarr
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  episodes: { path: /api/episodes/wanted, query: { apikey: "{key}" } }
+  movies: { path: /api/movies/wanted, query: { apikey: "{key}" } }
+fields:
+  missingEpisodes: { label: bazarr.missingEpisodes, source: episodes, path: $.total, format: number }
+  missingMovies: { label: bazarr.missingMovies, source: movies, path: $.total, format: number }

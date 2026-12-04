@@ -1,0 +1,16 @@
+schemaVersion: 1
+id: medusa
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  stats: { path: "/api/v1/{key}/", query: { cmd: shows.stats } }
+  future: { path: "/api/v1/{key}/", query: { cmd: future } }
+fields:
+  wanted:
+    label: medusa.wanted
+    source: future
+    value: "count($.data.later) + count($.data.missed) + count($.data.soon) + count($.data.today)"
+    format: number
+  queued: { label: medusa.queued, source: stats, path: $.data.ep_snatched, format: number }
+  series: { label: medusa.series, source: stats, path: $.data.shows_active, format: number }

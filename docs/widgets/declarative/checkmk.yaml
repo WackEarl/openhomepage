@@ -1,0 +1,13 @@
+schemaVersion: 1
+id: checkmk
+auth: { type: header, name: Authorization, value: "Bearer {username} {password}" }
+requests:
+  services_info:
+    path: "/{site}/check_mk/api/1.0/domain-types/service/collections/all"
+    query: { columns: state, query: '{"op": "!=", "left": "state", "right": "0"}' }
+  hosts_info:
+    path: "/{site}/check_mk/api/1.0/domain-types/host/collections/all"
+    query: { columns: state, query: '{"op": "!=", "left": "state", "right": "0"}' }
+fields:
+  serviceErrors: { label: checkmk.serviceErrors, source: services_info, path: $.value.length, format: number }
+  hostErrors: { label: checkmk.hostErrors, source: hosts_info, path: $.value.length, format: number }

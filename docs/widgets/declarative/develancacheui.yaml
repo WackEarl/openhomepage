@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: develancacheui
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  stats: { path: /DownloadStats/GetTotalDownloadStats }
+fields:
+  cachehitbytes: { label: develancacheui.cachehitbytes, path: $.totalCacheHitBytes, format: bytes }
+  cachemissbytes: { label: develancacheui.cachemissbytes, path: $.totalCacheMissBytes, format: bytes }

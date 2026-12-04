@@ -1,0 +1,12 @@
+schemaVersion: 1
+id: strelaysrv
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  status: { path: /status }
+fields:
+  numActiveSessions: { label: strelaysrv.numActiveSessions, path: $.numActiveSessions, format: number }
+  numConnections: { label: strelaysrv.numConnections, path: $.numConnections, format: number }
+  dataRelayed: { label: strelaysrv.dataRelayed, path: $.bytesProxied, format: bytes }
+  transferRate: { label: strelaysrv.transferRate, path: "$.kbps10s1m5m15m30m60m[5]", format: bitrate }

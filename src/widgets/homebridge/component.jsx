@@ -18,7 +18,7 @@ export default function Component({ service }) {
   if (!homebridgeData) {
     return (
       <Container service={service}>
-        <Block label="widget.status" />
+        <Block field="homebridge.status" label="widget.status" />
         <Block label="homebridge.updates" />
         <Block label="homebridge.child_bridges" />
       </Container>
@@ -27,7 +27,7 @@ export default function Component({ service }) {
 
   return (
     <Container service={service}>
-      <Block label="widget.status" value={t(`homebridge.${homebridgeData.status}`)} />
+      <Block field="homebridge.status" label="widget.status" value={t(`homebridge.${homebridgeData.status}`)} />
       <Block
         label="homebridge.updates"
         value={

@@ -1,0 +1,16 @@
+schemaVersion: 1
+id: gitea
+auth:
+  - when: { key: true }
+    type: bearer
+    token: "{key}"
+requests:
+  notifications: { path: /api/v1/notifications, query: { limit: 1 } }
+  issues: { path: /api/v1/repos/issues/search, query: { type: issues, limit: 1 } }
+  pulls: { path: /api/v1/repos/issues/search, query: { type: pulls, limit: 1 } }
+  repositories: { path: /api/v1/repos/search, query: { limit: 1 } }
+fields:
+  notifications: { label: gitea.notifications, value: 'number(header("notifications", "x-total-count"))' }
+  issues: { label: gitea.issues, value: 'number(header("issues", "x-total-count"))' }
+  pulls: { label: gitea.pulls, value: 'number(header("pulls", "x-total-count"))' }
+  repositories: { label: gitea.repositories, value: 'number(header("repositories", "x-total-count"))' }

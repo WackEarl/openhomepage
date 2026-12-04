@@ -1,0 +1,15 @@
+schemaVersion: 1
+id: netbird
+auth: { type: header, name: Authorization, value: "Token {key}" }
+requests:
+  peers: { path: /api/peers }
+  users: { path: /api/users }
+defaultFields: [online, users]
+fields:
+  online:
+    label: netbird.online
+    source: peers
+    value: 'count($, @.connected) + "/" + count($)'
+    format: fraction
+  users: { label: netbird.users, source: users, value: "count($, !@.is_service_user)", format: number }
+  login_expired: { label: netbird.login_expired, source: peers, value: "count($, @.login_expired)", format: number }

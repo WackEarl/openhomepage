@@ -17,7 +17,7 @@ widget:
   url: http://glances.host.or.ip:port
   username: user # optional if auth enabled in Glances
   password: pass # optional if auth enabled in Glances
-  version: 4 # required only if running glances v4 or higher, defaults to 3
+  version: 4 # optional, defaults to 4 (Glances 4); set to 3 if you still run Glances 3
   metric: cpu
   diskUnits: bytes # optional, bytes (default) or bbytes. Only applies to disk
   refreshInterval: 5000 # optional - in milliseconds, defaults to 1000 or more, depending on the metric
@@ -25,6 +25,8 @@ widget:
   chartMin: 0 # optional, see Chart range below
   chartMax: 100 # optional, see Chart range below
 ```
+
+> **Note (openhomepage):** the default API version changed from `3` to `4`, because Glances 4 removed the `/api/3` endpoints. If you still run Glances 3, set `version: 3` explicitly.
 
 _Please note, this widget does not need an `href`, `icon` or `description` on its parent service. To achieve the same effect as the examples above, see as an example:_
 

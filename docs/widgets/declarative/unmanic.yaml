@@ -1,0 +1,12 @@
+schemaVersion: 1
+id: unmanic
+requests:
+  workers: { path: /unmanic/api/v2/workers/status }
+  pending: { path: /unmanic/api/v2/pending/tasks, method: POST, body: {} }
+fields:
+  active_workers:
+    label: unmanic.active_workers
+    source: workers
+    value: "count($.workers_status, !@.idle)"
+  total_workers: { label: unmanic.total_workers, source: workers, value: "count($.workers_status)" }
+  records_total: { label: unmanic.records_total, source: pending, path: $.recordsTotal }

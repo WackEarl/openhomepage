@@ -92,7 +92,7 @@ describe("pages/api/widgets/glances", () => {
     expect(res.statusCode).toBe(200);
   });
 
-  it("falls back to version 3 when version is invalid", async () => {
+  it("falls back to version 4 when version is invalid", async () => {
     getPrivateWidgetOptions.mockResolvedValueOnce({ url: "http://glances" });
 
     httpProxy
@@ -105,7 +105,7 @@ describe("pages/api/widgets/glances", () => {
 
     await handler(req, res);
 
-    expect(httpProxy).toHaveBeenCalledWith("http://glances/api/3/cpu", expect.any(Object));
+    expect(httpProxy).toHaveBeenCalledWith("http://glances/api/4/cpu", expect.any(Object));
     expect(res.statusCode).toBe(200);
   });
 
@@ -136,5 +136,29 @@ describe("pages/api/widgets/glances", () => {
 
     expect(res.statusCode).toBe(400);
     expect(res.body).toEqual(expect.objectContaining({ error: expect.stringContaining("HTTP 500") }));
+  });
+
+  function mockBaseResponses() {
+    getPrivateWidgetOptions.mockResolvedValueOnce({ url: "http://glances" });
+    httpProxy
+      .mockResolvedValueOnce([200, null, Buffer.from(JSON.stringify({ total: 1 }))])
+      .mockResolvedValueOnce([200, null, Buffer.from(JSON.stringify({ avg: 2 }))])
+      .mockResolvedValueOnce([200, null, Buffer.from(JSON.stringify({ available: 3 }))]);
+  }
+
+  it("uses API version 4 by default when no version is set", async () => {
+    mockBaseResponses();
+    const res = createMockRes();
+    await handler({ query: { index: "0" } }, res);
+    expect(httpProxy).toHaveBeenCalledWith("http://glances/api/4/cpu", expect.any(Object));
+    expect(res.statusCode).toBe(200);
+  });
+
+  it("still uses API version 3 when version 3 is requested", async () => {
+    mockBaseResponses();
+    const res = createMockRes();
+    await handler({ query: { index: "0", version: "3" } }, res);
+    expect(httpProxy).toHaveBeenCalledWith("http://glances/api/3/cpu", expect.any(Object));
+    expect(res.statusCode).toBe(200);
   });
 });

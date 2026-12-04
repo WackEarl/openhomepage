@@ -1,0 +1,64 @@
+schemaVersion: 1
+id: unraid
+auth:
+  - when: { key: true }
+    type: header
+    name: X-API-Key
+    value: "{key}"
+requests:
+  graphql:
+    path: /graphql
+    method: POST
+    body:
+      query: "\n{\n  array {\n    state\n    capacity {\n      kilobytes {\n        free\n        total\n        used\n      }\n    }\n    caches {\n      name\n      fsType\n      fsSize\n      fsFree\n      fsUsed\n    }\n  }\n  metrics {\n    memory {\n      active\n      available\n      percentTotal\n    }\n    cpu {\n      percentTotal\n    }\n  }\n  notifications {\n    overview {\n      unread {\n        total\n      }\n    }\n  }\n}\n"
+
+defaultFields: [status, memoryPercent, cpu, notifications]
+fields:
+  status:
+    label: unraid.status
+    value: '"unraid." + $graphql.data.array.state'
+    translateRemap: true
+    remap:
+      - { value: unraid.STARTED, to: unraid.STARTED }
+      - { value: unraid.STOPPED, to: unraid.STOPPED }
+      - { value: unraid.NEW_ARRAY, to: unraid.NEW_ARRAY }
+      - { value: unraid.RECON_DISK, to: unraid.RECON_DISK }
+      - { value: unraid.DISABLE_DISK, to: unraid.DISABLE_DISK }
+      - { value: unraid.SWAP_DSBL, to: unraid.SWAP_DSBL }
+      - { value: unraid.INVALID_EXPANSION, to: unraid.INVALID_EXPANSION }
+      - { value: unraid.PARITY_NOT_BIGGEST, to: unraid.PARITY_NOT_BIGGEST }
+      - { value: unraid.TOO_MANY_MISSING_DISKS, to: unraid.TOO_MANY_MISSING_DISKS }
+      - { value: unraid.NEW_DISK_TOO_SMALL, to: unraid.NEW_DISK_TOO_SMALL }
+      - { value: unraid.NO_DATA_DISKS, to: unraid.NO_DATA_DISKS }
+  memoryAvailable:
+    label: unraid.memoryAvailable
+    value: "$graphql.data.metrics.memory.available"
+    format: bbytes
+  memoryUsed:
+    label: unraid.memoryUsed
+    value: "$graphql.data.metrics.memory.active"
+    format: bbytes
+  memoryPercent:
+    label: unraid.memoryUsed
+    value: "$graphql.data.metrics.memory.percentTotal"
+    format: percent
+  cpu:
+    label: unraid.cpu
+    value: "$graphql.data.metrics.cpu.percentTotal"
+    format: percent
+  notifications:
+    label: unraid.notifications
+    value: "$graphql.data.notifications.overview.unread.total"
+    format: number
+  arrayUsedSpace:
+    label: unraid.arrayUsed
+    value: "$graphql.data.array.capacity.kilobytes.used * 1000"
+    format: bytes
+  arrayFree:
+    label: unraid.arrayFree
+    value: "$graphql.data.array.capacity.kilobytes.free * 1000"
+    format: bytes
+  arrayUsedPercent:
+    label: unraid.arrayUsed
+    value: "$graphql.data.array.capacity.kilobytes.used / $graphql.data.array.capacity.kilobytes.total * 100"
+    format: percent

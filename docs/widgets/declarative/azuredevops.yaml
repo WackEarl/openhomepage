@@ -1,0 +1,78 @@
+schemaVersion: 1
+id: azuredevops
+allowedHosts:
+- https://dev.azure.com
+auth:
+  type: basic
+  username: $
+  password: '{key}'
+requests:
+  pipeline:
+    host: https://dev.azure.com
+    path: /{organization}/{project}/_apis/build/Builds
+    query:
+      branchName: '{branchName}'
+      definitions: '{definitionId}'
+  pr:
+    host: https://dev.azure.com
+    path: /{organization}/{project}/_apis/git/repositories/{repositoryId}/pullrequests
+    when:
+      userEmail: true
+      repositoryId: true
+defaultFields:
+- result
+- totalPrs
+- myPrs
+- approved
+fields:
+  result:
+    label: azuredevops.result
+    source: pipeline
+    path: $.value[0].result
+    remap: &id001
+    - value: succeeded
+      to: azuredevops.succeeded
+    - value: notStarted
+      to: azuredevops.notStarted
+    - value: failed
+      to: azuredevops.failed
+    - value: canceled
+      to: azuredevops.canceled
+    - value: inProgress
+      to: azuredevops.inProgress
+    - value: cancelling
+      to: azuredevops.cancelling
+    - value: postponed
+      to: azuredevops.postponed
+    - value: none
+      to: azuredevops.none
+    - value: completed
+      to: azuredevops.completed
+    translateRemap: true
+    showIf: $.value[0].result != null
+  status:
+    label: azuredevops.status
+    source: pipeline
+    path: $.value[0].status
+    remap: *id001
+    translateRemap: true
+    showIf: $.value[0].result == null
+  totalPrs:
+    label: azuredevops.totalPrs
+    source: pr
+    path: $.count
+    format: number
+    showIf: '{userEmail} != null && {repositoryId} != null'
+  myPrs:
+    label: azuredevops.myPrs
+    source: pr
+    value: count($.value, lower(@.createdBy.uniqueName) == lower({userEmail}))
+    format: number
+    showIf: '{userEmail} != null && {repositoryId} != null'
+  approved:
+    label: azuredevops.approved
+    source: pr
+    value: count($.value, lower(@.createdBy.uniqueName) == lower({userEmail}) && count(@.reviewers,
+      @.vote == 5 || @.vote == 10) > 0)
+    format: number
+    showIf: '{userEmail} != null && {repositoryId} != null'

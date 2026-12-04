@@ -67,6 +67,8 @@ vi.mock("ws", () => {
   return { default: FakeWebSocket };
 });
 
+import credentialedProxyHandler from "utils/proxy/handlers/credentialed";
+
 import truenasProxyHandler from "./proxy";
 
 describe("widgets/truenas/proxy", () => {
@@ -90,5 +92,25 @@ describe("widgets/truenas/proxy", () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual({ ok: true });
+  });
+
+  async function run(widget) {
+    getServiceWidget.mockResolvedValue({ type: "truenas", url: "http://tn", key: "apikey", ...widget });
+    const req = { query: { group: "g", service: "svc", endpoint: "stats", index: "0" } };
+    const res = createMockRes();
+    await truenasProxyHandler(req, res);
+    return res;
+  }
+
+  it("uses websocket calls by default when no version is set", async () => {
+    const res = await run({});
+    expect(credentialedProxyHandler).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ ok: true });
+  });
+
+  it("uses the legacy REST proxy when version: 1 is set", async () => {
+    await run({ version: 1 });
+    expect(credentialedProxyHandler).toHaveBeenCalledTimes(1);
   });
 });

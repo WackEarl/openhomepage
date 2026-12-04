@@ -1,0 +1,24 @@
+schemaVersion: 1
+id: homebox
+# Static API keys (Homebox >= v0.26.0) are sent as "Bearer <key>". The form login with user name and
+# password of the built-in widget is not covered by this definition.
+auth:
+  type: bearer
+  token: "{key}"
+requests:
+  statistics: { path: /api/v1/groups/statistics }
+  # The group holds the currency of totalValue, but the engine cannot format with a currency from a response.
+  group: { path: /api/v1/groups }
+fields:
+  items: { label: homebox.items, source: statistics, path: $.totalItems, format: number }
+  totalWithWarranty: { label: homebox.totalWithWarranty, source: statistics, path: $.totalWithWarranty, format: number }
+  locations: { label: homebox.locations, source: statistics, path: $.totalLocations, format: number }
+  # Homebox v0.23.0 renamed totalLabels to totalTags; keep the old name as a fallback for older versions.
+  labels: { label: homebox.labels, source: statistics, value: "coalesce($.totalTags, $.totalLabels)", format: number }
+  users: { label: homebox.users, source: statistics, path: $.totalUsers, format: number }
+  totalValue:
+    label: homebox.totalValue
+    source: statistics
+    path: $.totalItemPrice
+    format: float
+defaultFields: [items, locations, totalValue]

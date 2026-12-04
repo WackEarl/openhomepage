@@ -1,0 +1,28 @@
+schemaVersion: 1
+id: slskd
+auth: { type: header, name: X-API-Key, value: "{key}" }
+requests:
+  application: { path: /api/v0/application }
+  downloads: { path: /api/v0/transfers/downloads }
+  uploads: { path: /api/v0/transfers/uploads }
+defaultFields: [slskStatus, downloads, uploads, sharedFiles]
+fields:
+  slskStatus:
+    label: slskd.slskStatus
+    source: application
+    value: "$.server.isConnected == true"
+    remap:
+      - { value: true, to: slskd.connected }
+      - { any: true, to: slskd.disconnected }
+    translateRemap: true
+  updateStatus:
+    label: slskd.updateStatus
+    source: application
+    value: "$.version.isUpdateAvailable == true"
+    remap:
+      - { value: true, to: slskd.update_yes }
+      - { any: true, to: slskd.update_no }
+    translateRemap: true
+  downloads: { label: slskd.downloads, source: downloads, value: "coalesce(count($), 0)", format: number }
+  uploads: { label: slskd.uploads, source: uploads, value: "coalesce(count($), 0)", format: number }
+  sharedFiles: { label: slskd.sharedFiles, source: application, value: "coalesce($.shares.files, 0)", format: number }

@@ -1,8 +1,8 @@
-import genericProxyHandler from "utils/proxy/handlers/generic";
+import tautulliProxyHandler from "./proxy";
 
 const widget = {
-  api: "{url}/api/v2?apikey={key}&cmd={endpoint}",
-  proxyHandler: genericProxyHandler,
+  api: "{url}/api/v2?cmd={endpoint}",
+  proxyHandler: tautulliProxyHandler,
 
   mappings: {
     get_activity: {

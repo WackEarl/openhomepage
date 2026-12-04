@@ -1,0 +1,29 @@
+schemaVersion: 1
+id: evcc
+requests:
+  state: { path: /api/state }
+fields:
+  pv_power:
+    label: evcc.pv_power
+    value: 'if(coalesce($.result.pvPower, $.pvPower) > 0, coalesce($.result.pvPower, $.pvPower) / 1000, 0)'
+    format: float
+    maximumFractionDigits: 1
+    suffixKey: evcc.kilowatt
+  grid_power:
+    label: evcc.grid_power
+    value: 'if(coalesce($.result.gridPower, $.result.grid.power, $.gridPower, $.grid.power, 0) > 0, coalesce($.result.gridPower, $.result.grid.power, $.gridPower, $.grid.power, 0) / 1000, 0)'
+    format: float
+    maximumFractionDigits: 1
+    suffixKey: evcc.kilowatt
+  home_power:
+    label: evcc.home_power
+    value: 'if(coalesce($.result.homePower, $.homePower) > 0, coalesce($.result.homePower, $.homePower) / 1000, 0)'
+    format: float
+    maximumFractionDigits: 1
+    suffixKey: evcc.kilowatt
+  charge_power:
+    label: evcc.charge_power
+    value: 'if(sum(coalesce($.result.loadpoints, $.loadpoints), coalesce(@.chargePower, 0)) > 0, sum(coalesce($.result.loadpoints, $.loadpoints), coalesce(@.chargePower, 0)) / 1000, 0)'
+    format: float
+    maximumFractionDigits: 1
+    suffixKey: evcc.kilowatt

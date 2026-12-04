@@ -1,0 +1,19 @@
+schemaVersion: 1
+id: gluetun
+auth:
+  - when: { key: true }
+    type: header
+    name: X-API-Key
+    value: "{key}"
+options:
+  version: { default: 1, values: [1, 2] }
+requests:
+  ip: { path: /v1/publicip/ip }
+  port_forwarded: { path: /v1/openvpn/portforwarded, when: { version: 1 } }
+  port_forwarded_v2: { path: /v1/portforward, when: { version: 2 } }
+defaultFields: [public_ip, region, country]
+fields:
+  public_ip: { label: gluetun.public_ip, source: ip, path: $.public_ip }
+  region: { label: gluetun.region, source: ip, path: $.region }
+  country: { label: gluetun.country, source: ip, path: $.country }
+  port_forwarded: { label: gluetun.port_forwarded, value: "coalesce($port_forwarded.port, $port_forwarded_v2.port)" }

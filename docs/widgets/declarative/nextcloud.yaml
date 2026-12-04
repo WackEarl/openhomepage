@@ -1,0 +1,38 @@
+schemaVersion: 1
+id: nextcloud
+auth:
+  - when: { key: true }
+    type: header
+    name: NC-Token
+    value: "{key}"
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  info: { path: /ocs/v2.php/apps/serverinfo/api/v1/info, query: { format: json } }
+defaultFields: [freespace, activeusers, numfiles, numshares]
+fields:
+  cpuload:
+    label: nextcloud.cpuload
+    value: "$info.ocs.data.nextcloud.system.cpuload[0]"
+    format: percent
+  memoryusage:
+    label: nextcloud.memoryusage
+    value: "100 * ((number($info.ocs.data.nextcloud.system.mem_total) - number($info.ocs.data.nextcloud.system.mem_free)) / number($info.ocs.data.nextcloud.system.mem_total))"
+    format: percent
+  freespace:
+    label: nextcloud.freespace
+    value: "$info.ocs.data.nextcloud.system.freespace"
+    format: bbytes
+    maximumFractionDigits: 1
+  activeusers:
+    label: nextcloud.activeusers
+    value: "$info.ocs.data.activeUsers.last24hours"
+    format: number
+  numfiles:
+    label: nextcloud.numfiles
+    value: "$info.ocs.data.nextcloud.storage.num_files"
+    format: number
+  numshares:
+    label: nextcloud.numshares
+    value: "$info.ocs.data.nextcloud.shares.num_shares"
+    format: number

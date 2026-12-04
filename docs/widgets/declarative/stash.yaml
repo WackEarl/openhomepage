@@ -1,0 +1,25 @@
+schemaVersion: 1
+id: stash
+requests:
+  stats:
+    path: /graphql
+    query: { apikey: "{key}" }
+    method: POST
+    body:
+      query: "{\n          stats {\n            scene_count\n            scenes_size\n            scenes_duration\n            image_count\n            images_size\n            gallery_count\n            performer_count\n            studio_count\n            movie_count\n            tag_count\n            total_o_count\n            total_play_duration\n            total_play_count\n            scenes_played\n          }\n        }"
+fields:
+  scenes: { label: stash.scenes, path: $.data.stats.scene_count, format: number }
+  scenesPlayed: { label: stash.scenesPlayed, path: $.data.stats.scenes_played, format: number }
+  playCount: { label: stash.playCount, path: $.data.stats.total_play_count, format: number }
+  playDuration: { label: stash.playDuration, path: $.data.stats.total_play_duration, format: duration }
+  sceneSize: { label: stash.sceneSize, path: $.data.stats.scenes_size, format: bbytes, maximumFractionDigits: 1 }
+  sceneDuration: { label: stash.sceneDuration, path: $.data.stats.scenes_duration, format: duration }
+  images: { label: stash.images, path: $.data.stats.image_count, format: number }
+  imageSize: { label: stash.imageSize, path: $.data.stats.images_size, format: bbytes, maximumFractionDigits: 1 }
+  galleries: { label: stash.galleries, path: $.data.stats.gallery_count, format: number }
+  performers: { label: stash.performers, path: $.data.stats.performer_count, format: number }
+  studios: { label: stash.studios, path: $.data.stats.studio_count, format: number }
+  movies: { label: stash.movies, path: $.data.stats.movie_count, format: number }
+  tags: { label: stash.tags, path: $.data.stats.tag_count, format: number }
+  oCount: { label: stash.oCount, path: $.data.stats.total_o_count, format: number }
+defaultFields: [scenes, images]

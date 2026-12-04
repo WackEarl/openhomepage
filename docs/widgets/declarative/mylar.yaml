@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: mylar
+requests:
+  series: { path: /api, query: { cmd: seriesjsonListing, apikey: "{key}" } }
+  issues: { path: /api, query: { cmd: getIndex, apikey: "{key}" } }
+  wanted: { path: /api, query: { cmd: getWanted, apikey: "{key}" } }
+fields:
+  series: { label: mylar.series, source: series, value: "count($.data)", format: number }
+  issues: { label: mylar.issues, source: issues, value: "sum($.data, @.totalIssues)", format: number }
+  wanted: { label: mylar.wanted, source: wanted, value: "count($.issues)", format: number }

@@ -1,0 +1,19 @@
+schemaVersion: 1
+id: peanut
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  devices: { path: "/api/v1/devices/{key}" }
+fields:
+  battery_charge:
+    { label: peanut.battery_charge, value: 'coalesce($["battery.charge"], $.battery_charge)', format: percent }
+  ups_load: { label: peanut.ups_load, value: 'coalesce($["ups.load"], $.ups_load)', format: percent }
+  ups_status:
+    label: peanut.ups_status
+    value: 'coalesce($["ups.status"], $.ups_status)'
+    remap:
+      - { value: OL, to: peanut.online }
+      - { value: OB, to: peanut.on_battery }
+      - { value: LB, to: peanut.low_battery }
+    translateRemap: true

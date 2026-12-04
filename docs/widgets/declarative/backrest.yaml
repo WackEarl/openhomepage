@@ -1,0 +1,30 @@
+schemaVersion: 1
+id: backrest
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  summary: { path: /v1.Backrest/GetSummaryDashboard, method: POST, body: {} }
+defaultFields: [num_success_latest, num_failure_latest, num_failure_30, bytes_added_30]
+fields:
+  num_plans: { label: backrest.num_plans, value: count($.planSummaries), format: number }
+  num_success_latest:
+    label: backrest.num_success_latest
+    value: 'count($.planSummaries, @.recentBackups.status[0] == "STATUS_SUCCESS")'
+    format: number
+  num_failure_latest:
+    label: backrest.num_failure_latest
+    value: 'count($.planSummaries, @.recentBackups.status[0] == "STATUS_ERROR")'
+    format: number
+  num_success_30:
+    label: backrest.num_success_30
+    value: sum($.planSummaries, @.backupsSuccessLast30days)
+    format: number
+  num_failure_30:
+    label: backrest.num_failure_30
+    value: sum($.planSummaries, @.backupsFailed30days)
+    format: number
+  bytes_added_30:
+    label: backrest.bytes_added_30
+    value: sum($.planSummaries, @.bytesAddedLast30days)
+    format: bytes

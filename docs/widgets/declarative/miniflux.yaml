@@ -1,0 +1,8 @@
+schemaVersion: 1
+id: miniflux
+auth: { type: header, name: X-Auth-Token, value: "{key}" }
+requests:
+  counters: { path: /v1/feeds/counters }
+fields:
+  unread: { label: miniflux.unread, value: "sum($.unreads, @)", format: number }
+  read: { label: miniflux.read, value: "sum($.reads, @)", format: number }

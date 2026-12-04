@@ -1,0 +1,23 @@
+schemaVersion: 1
+id: grafana
+options:
+  version: { default: 1, values: [1, 2] }
+  alerts: { default: grafana, values: [grafana, alertmanager] }
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  stats: { path: /api/admin/stats }
+  legacy_alerts: { path: /api/alerts, when: { version: 1 } }
+  grafana_alerts: { path: /api/alertmanager/grafana/api/v2/alerts, when: { version: 1 } }
+  v2_grafana: { path: /api/alertmanager/grafana/api/v2/alerts, when: { version: 2, alerts: grafana } }
+  v2_alertmanager: { path: /api/alertmanager/alertmanager/api/v2/alerts, when: { version: 2, alerts: alertmanager } }
+fields:
+  dashboards: { label: grafana.dashboards, source: stats, path: $.dashboards, format: number }
+  datasources: { label: grafana.datasources, source: stats, path: $.datasources, format: number }
+  totalalerts: { label: grafana.totalalerts, source: stats, path: $.alerts, format: number }
+  alertstriggered:
+    label: grafana.alertstriggered
+    value: >-
+      if({version} == 2, count(coalesce($v2_grafana, $v2_alertmanager)), if(count($legacy_alerts) == 0, count($grafana_alerts), count($legacy_alerts, @.state == "alerting")))
+    format: number

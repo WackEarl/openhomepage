@@ -1,0 +1,21 @@
+schemaVersion: 1
+id: komga
+options:
+  version: { default: 1, values: [1, 2] }
+auth:
+  - when: { username: true, password: true }
+    type: basic
+  - when: { key: true }
+    type: header
+    name: X-API-Key
+    value: "{key}"
+requests:
+  libraries: { path: /api/v1/libraries }
+  series: { path: /api/v1/series, when: { version: 1 } }
+  series_v2: { path: /api/v1/series/list, method: POST, body: {}, when: { version: 2 } }
+  books: { path: /api/v1/books, when: { version: 1 } }
+  books_v2: { path: /api/v1/books/list, method: POST, body: {}, when: { version: 2 } }
+fields:
+  libraries: { label: komga.libraries, source: libraries, value: "count($, !@.unavailable)", format: number }
+  series: { label: komga.series, value: "coalesce($series.totalElements, $series_v2.totalElements)", format: number }
+  books: { label: komga.books, value: "coalesce($books.totalElements, $books_v2.totalElements)", format: number }

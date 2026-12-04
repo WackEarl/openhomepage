@@ -1,0 +1,30 @@
+schemaVersion: 1
+id: proxmox
+options:
+  node: {}
+auth:
+  - when: { username: true, password: true }
+    type: header
+    name: Authorization
+    value: "PVEAPIToken={username}={password}"
+requests:
+  resources: { path: /api2/json/cluster/resources }
+fields:
+  vms:
+    label: proxmox.vms
+    value: >-
+      count($.data, @.type == "qemu" && @.template == 0 && ({node} == null || {node} == @.node) && @.status == "running") + " / " + count($.data, @.type == "qemu" && @.template == 0 && ({node} == null || {node} == @.node))
+  lxc:
+    label: proxmox.lxc
+    value: >-
+      count($.data, @.type == "lxc" && @.template == 0 && ({node} == null || {node} == @.node) && @.status == "running") + " / " + count($.data, @.type == "lxc" && @.template == 0 && ({node} == null || {node} == @.node))
+  cpu:
+    label: resources.cpu
+    value: >-
+      sum($.data, @.cpu * @.maxcpu, @.type == "node" && @.status == "online" && ({node} == null || {node} == @.node)) / sum($.data, @.maxcpu, @.type == "node" && @.status == "online" && ({node} == null || {node} == @.node)) * 100
+    format: percent
+  mem:
+    label: resources.mem
+    value: >-
+      sum($.data, @.mem, @.type == "node" && @.status == "online" && ({node} == null || {node} == @.node)) / sum($.data, @.maxmem, @.type == "node" && @.status == "online" && ({node} == null || {node} == @.node)) * 100
+    format: percent

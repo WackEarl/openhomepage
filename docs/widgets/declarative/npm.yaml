@@ -1,0 +1,17 @@
+schemaVersion: 1
+id: npm
+auth:
+  type: login
+  request:
+    path: /api/tokens
+    body: { identity: "{username}", secret: "{password}" }
+  token: $.token
+  # The built-in widget uses the expiry time of the login response. Tokens of Nginx Proxy Manager last longer.
+  ttl: 3000
+  retryStatus: [403]
+requests:
+  hosts: { path: /api/nginx/proxy-hosts }
+fields:
+  enabled: { label: npm.enabled, source: hosts, value: "count($, @.enabled)" }
+  disabled: { label: npm.disabled, source: hosts, value: "count($, !@.enabled)" }
+  total: { label: npm.total, source: hosts, value: count($) }

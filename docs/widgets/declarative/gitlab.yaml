@@ -1,0 +1,10 @@
+schemaVersion: 1
+id: gitlab
+auth: { type: header, name: PRIVATE-TOKEN, value: "{key}" }
+requests:
+  counts: { path: "/api/v4/users/{user_id}/associations_count" }
+fields:
+  groups: { label: gitlab.groups, path: $.groups_count, format: number }
+  issues: { label: gitlab.issues, path: $.issues_count, format: number }
+  merges: { label: gitlab.merges, path: $.merge_requests_count, format: number }
+  projects: { label: gitlab.projects, path: $.projects_count, format: number }

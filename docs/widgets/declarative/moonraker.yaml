@@ -1,0 +1,33 @@
+schemaVersion: 1
+id: moonraker
+auth: { type: header, name: X-API-Key, value: "{key}" }
+requests:
+  print_stats: { path: /printer/objects/query, query: { print_stats: "" } }
+  display_status: { path: /printer/objects/query, query: { display_status: "" } }
+  webhooks: { path: /printer/objects/query, query: { webhooks: "" } }
+fields:
+  # A printer in the "shutdown" state only shows its state, like the built-in widget.
+  printer_state:
+    label: moonraker.printer_state
+    source: webhooks
+    path: $.result.status.webhooks.state
+    showIf: '$.result.status.webhooks.state == "shutdown"'
+  layers:
+    label: moonraker.layers
+    value: >-
+      if($print_stats.result.status.print_stats.state == "standby", "- / -",
+      coalesce($print_stats.result.status.print_stats.info.current_layer, "-") + " / " +
+      coalesce($print_stats.result.status.print_stats.info.total_layer, "-"))
+    showIf: '$webhooks.result.status.webhooks.state != "shutdown"'
+  print_progress:
+    label: moonraker.print_progress
+    value: >-
+      if($print_stats.result.status.print_stats.state == "standby", null,
+      $display_status.result.status.display_status.progress * 100)
+    format: percent
+    showIf: '$webhooks.result.status.webhooks.state != "shutdown"'
+  print_status:
+    label: moonraker.print_status
+    source: print_stats
+    path: $.result.status.print_stats.state
+    showIf: '$webhooks.result.status.webhooks.state != "shutdown"'

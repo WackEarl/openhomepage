@@ -7,8 +7,8 @@ Learn more about [TrueNas](https://www.truenas.com/).
 
 | TrueNAS Version         | Homepage widget version |
 | ----------------------- | ----------------------- |
-| < 26.04 (REST API)      | 1 (default)             |
-| > 25.04 (Websocket API) | 2                       |
+| < 26.04 (REST API)      | 1                       |
+| > 25.04 (Websocket API) | 2 (default)             |
 
 Allowed fields: `["load", "uptime", "alerts"]`.
 
@@ -22,10 +22,12 @@ To use the `enablePools` option with TrueNAS Core, the `nasType` parameter is re
 widget:
   type: truenas
   url: http://truenas.host.or.ip
-  version: 2 # optional, defaults to 1
+  version: 2 # optional, defaults to 2
   username: user # not required if using api key
   password: pass # not required if using api key
   key: yourtruenasapikey # not required if using username / password
   enablePools: true # optional, defaults to false
   nasType: scale # defaults to scale, must be set to 'core' if using enablePools with TrueNAS Core
 ```
+
+> **Note (openhomepage):** the default widget version changed from `1` (legacy REST API) to `2` (WebSocket API), because the REST API is deprecated since TrueNAS 25.10 and removed in 27. If your TrueNAS version only offers the REST API, set `version: 1` explicitly.

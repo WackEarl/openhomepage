@@ -1,0 +1,35 @@
+schemaVersion: 1
+id: homebridge
+auth:
+  type: login
+  request:
+    path: /api/auth/login
+    body: { username: "{username}", password: "{password}" }
+  token: $.access_token
+  value: "Bearer {token}"
+requests:
+  status: { path: /api/status/homebridge }
+  version: { path: /api/status/homebridge-version }
+  child_bridges: { path: /api/status/homebridge/child-bridges }
+  plugins: { path: /api/plugins }
+fields:
+  status:
+    label: widget.status
+    source: status
+    value: '"homebridge." + $.status'
+    translateRemap: true
+    remap:
+      - { value: homebridge.ok, to: homebridge.ok }
+      - { value: homebridge.pending, to: homebridge.pending }
+      - { value: homebridge.down, to: homebridge.down }
+  updates:
+    label: homebridge.updates
+    value: 'if($version.updateAvailable || count($plugins, @.updateAvailable) > 0, "homebridge.update_available", "homebridge.up_to_date")'
+    remap:
+      - { value: homebridge.update_available, to: homebridge.update_available }
+      - { value: homebridge.up_to_date, to: homebridge.up_to_date }
+    translateRemap: true
+  child_bridges:
+    label: homebridge.child_bridges
+    value: 'count($child_bridges, @.status == "ok") + "/" + count($child_bridges)'
+    showIf: "count($child_bridges) > 0"

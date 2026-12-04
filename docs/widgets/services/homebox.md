@@ -21,3 +21,7 @@ widget:
   password: password
   fields: ["items", "locations", "totalValue"] # optional - default fields shown
 ```
+
+> **Note (openhomepage):** the `labels` block reads the tag count from `totalTags`, which replaced `totalLabels` in Homebox v0.23.0. Older Homebox versions that still return `totalLabels` keep working through a fallback.
+
+> **Note (openhomepage):** instead of `username` and `password`, you can set `key` to a static Homebox API key (Homebox >= v0.26.0, prefix `hb_`). It is sent as `Authorization: Bearer <key>` and no login is performed.

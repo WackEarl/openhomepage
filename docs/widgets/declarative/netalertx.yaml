@@ -1,0 +1,13 @@
+schemaVersion: 1
+id: netalertx
+options:
+  version: { default: 1, values: [1, 2] }
+auth: { type: bearer, token: "{key}" }
+requests:
+  totals_v1: { path: /php/server/devices.php, query: { action: getDevicesTotals }, when: { version: 1 } }
+  totals_v2: { path: /devices/totals, when: { version: 2 } }
+fields:
+  total: { label: netalertx.total, value: "coalesce($totals_v1[0], $totals_v2[0])", format: number }
+  connected: { label: netalertx.connected, value: "coalesce($totals_v1[1], $totals_v2[1])", format: number }
+  new_devices: { label: netalertx.new_devices, value: "coalesce($totals_v1[3], $totals_v2[3])", format: number }
+  down_alerts: { label: netalertx.down_alerts, value: "coalesce($totals_v1[4], $totals_v2[4])", format: number }

@@ -114,4 +114,31 @@ describe("widgets/jellyfin/component", () => {
     expect(screen.getByText("5")).toBeInTheDocument();
     expect(screen.queryByText("jellyfin.songs")).not.toBeInTheDocument();
   });
+
+  function renderJellyfin(widget) {
+    useWidgetAPI.mockReturnValue({ data: undefined, error: undefined, mutate: vi.fn() });
+    renderWithProviders(<Component service={{ widget: { type: "jellyfin", url: "http://x", ...widget } }} />, {
+      settings: { hideErrors: false },
+    });
+    return useWidgetAPI.mock.calls.map((call) => call[1]);
+  }
+
+  it("uses the v2 endpoints by default (no version set)", () => {
+    const endpoints = renderJellyfin({});
+    expect(endpoints).toContain("SessionsV2");
+    expect(endpoints).toContain("CountV2");
+  });
+
+  it("uses the legacy endpoints when version: 1 is set", () => {
+    const endpoints = renderJellyfin({ version: 1 });
+    expect(endpoints).toContain("Sessions");
+    expect(endpoints).toContain("Count");
+    expect(endpoints).not.toContain("SessionsV2");
+  });
+
+  it("uses the v2 endpoints when version: 2 is set", () => {
+    const endpoints = renderJellyfin({ version: 2 });
+    expect(endpoints).toContain("SessionsV2");
+    expect(endpoints).toContain("CountV2");
+  });
 });

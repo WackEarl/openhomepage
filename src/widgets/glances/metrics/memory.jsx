@@ -19,8 +19,8 @@ export default function Component({ service }) {
   const { t } = useTranslation();
   const { widget } = service;
   const { chart } = widget;
-  const { refreshInterval = defaultInterval(chart), pointsLimit = defaultPointsLimit, version = 3 } = widget;
-  const apiVersion = parseVersionForUrl(version, 3);
+  const { refreshInterval = defaultInterval(chart), pointsLimit = defaultPointsLimit, version = 4 } = widget;
+  const apiVersion = parseVersionForUrl(version, 4);
 
   const [dataPoints, addDataPoint] = useDataPoints(pointsLimit, { a: 0, b: 0 });
 

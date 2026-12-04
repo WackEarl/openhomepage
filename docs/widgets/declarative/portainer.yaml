@@ -1,0 +1,22 @@
+schemaVersion: 1
+id: portainer
+auth: { type: header, name: X-API-Key, value: "{key}" }
+requests:
+  containers:
+    path: "/api/endpoints/{env}/docker/containers/json"
+    query: { all: 1 }
+    when: { kubernetes: false }
+  applications: { path: "/api/kubernetes/{env}/applications/count", when: { kubernetes: true } }
+  services: { path: "/api/kubernetes/{env}/services/count", when: { kubernetes: true } }
+  namespaces: { path: "/api/kubernetes/{env}/namespaces/count", when: { kubernetes: true } }
+defaultFields: [running, stopped, total]
+defaultFieldsWhen:
+  - when: { kubernetes: true }
+    fields: [applications, services, namespaces]
+fields:
+  running: { label: portainer.running, value: 'count($containers, @.State == "running")' }
+  stopped: { label: portainer.stopped, value: 'count($containers, @.State == "exited")' }
+  total: { label: portainer.total, value: count($containers) }
+  applications: { label: portainer.applications, value: "coalesce($applications, 0)" }
+  services: { label: portainer.services, value: "coalesce($services, 0)" }
+  namespaces: { label: portainer.namespaces, value: "coalesce($namespaces, 0)" }

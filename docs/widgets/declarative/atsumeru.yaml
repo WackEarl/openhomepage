@@ -1,0 +1,12 @@
+schemaVersion: 1
+id: atsumeru
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  info: { path: /api/server/info }
+fields:
+  series: { label: atsumeru.series, path: $.stats.total_series, format: number }
+  archives: { label: atsumeru.archives, path: $.stats.total_archives, format: number }
+  chapters: { label: atsumeru.chapters, path: $.stats.total_chapters, format: number }
+  categories: { label: atsumeru.categories, path: $.stats.total_categories, format: number }

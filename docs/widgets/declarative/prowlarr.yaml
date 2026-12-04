@@ -1,0 +1,17 @@
+schemaVersion: 1
+id: prowlarr
+requests:
+  indexerstats: { path: /api/v1/indexerstats, query: { apikey: "{key}" } }
+fields:
+  numberOfGrabs:
+    { label: prowlarr.numberOfGrabs, value: "coalesce(sum($.indexers, @.numberOfGrabs), 0)", format: number }
+  numberOfQueries:
+    { label: prowlarr.numberOfQueries, value: "coalesce(sum($.indexers, @.numberOfQueries), 0)", format: number }
+  numberOfFailGrabs:
+    { label: prowlarr.numberOfFailGrabs, value: "coalesce(sum($.indexers, @.numberOfFailedGrabs), 0)", format: number }
+  numberOfFailQueries:
+    {
+      label: prowlarr.numberOfFailQueries,
+      value: "coalesce(sum($.indexers, @.numberOfFailedQueries), 0)",
+      format: number,
+    }

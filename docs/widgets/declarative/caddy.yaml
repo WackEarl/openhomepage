@@ -1,0 +1,11 @@
+schemaVersion: 1
+id: caddy
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  upstreams: { path: /reverse_proxy/upstreams }
+fields:
+  upstreams: { label: caddy.upstreams, path: $.length, format: number }
+  requests: { label: caddy.requests, value: "sum($, @.num_requests)", format: number }
+  requests_failed: { label: caddy.requests_failed, value: "sum($, @.fails)", format: number }

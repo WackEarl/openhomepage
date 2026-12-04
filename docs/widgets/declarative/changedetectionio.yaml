@@ -1,0 +1,11 @@
+schemaVersion: 1
+id: changedetectionio
+auth: { type: header, name: X-API-Key, value: "{key}" }
+requests:
+  info: { path: /api/v1/watch }
+fields:
+  diffsDetected:
+    label: changedetectionio.diffsDetected
+    value: "count($, @.last_changed > 0 && !@.viewed)"
+    format: number
+  totalObserved: { label: changedetectionio.totalObserved, value: count($), format: number }

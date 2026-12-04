@@ -1,0 +1,34 @@
+schemaVersion: 1
+id: pangolin
+auth: { type: bearer, token: "{key}" }
+requests:
+  sites: { path: "/v1/org/{org}/sites" }
+  resources: { path: "/v1/org/{org}/resources", query: { pageSize: 200 } }
+defaultFields: [sites, resources, targets, traffic]
+fields:
+  # A missing list counts as 0 here, like in the built-in widget.
+  sites:
+    label: pangolin.sites
+    value: 'coalesce(count($sites.data.sites, @.online), 0) + " / " + coalesce(count($sites.data.sites), 0)'
+  resources:
+    label: pangolin.resources
+    value: >-
+      coalesce(count($resources.data.resources, count(@.targets, @.healthStatus != "unhealthy") > 0 || coalesce(count(@.targets), 0) == 0), 0)
+      + " / " + coalesce(count($resources.data.resources), 0)
+  targets:
+    label: pangolin.targets
+    value: >-
+      coalesce(sum($resources.data.resources, count(@.targets, @.healthStatus != "unhealthy")), 0)
+      + " / " + coalesce(sum($resources.data.resources, count(@.targets)), 0)
+  traffic:
+    label: pangolin.traffic
+    value: "(coalesce(sum($sites.data.sites, @.megabytesIn), 0) + coalesce(sum($sites.data.sites, @.megabytesOut), 0)) * 1000000"
+    format: bytes
+  in:
+    label: pangolin.in
+    value: "coalesce(sum($sites.data.sites, @.megabytesIn), 0) * 1000000"
+    format: bytes
+  out:
+    label: pangolin.out
+    value: "coalesce(sum($sites.data.sites, @.megabytesOut), 0) * 1000000"
+    format: bytes

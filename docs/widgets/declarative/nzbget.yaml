@@ -1,0 +1,11 @@
+schemaVersion: 1
+id: nzbget
+auth:
+  - when: { username: true, password: true }
+    type: basic
+requests:
+  status: { path: /jsonrpc, method: POST, body: { jsonrpc: "2.0", method: status, params: null, id: 1 } }
+fields:
+  rate: { label: nzbget.rate, path: $.result.DownloadRate, format: byterate }
+  remaining: { label: nzbget.remaining, value: "$.result.RemainingSizeMB * 1024 * 1024", format: bytes }
+  downloaded: { label: nzbget.downloaded, value: "$.result.DownloadedSizeMB * 1024 * 1024", format: bytes }
