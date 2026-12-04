@@ -100,4 +100,31 @@ describe("widgets/homebox/proxy", () => {
     const res = await runWithStats({ totalTags: 7, totalLabels: 5 });
     expect(res.body.labels).toBe(7);
   });
+
+  it("uses a static API key as Bearer token and skips the form login", async () => {
+    getServiceWidget.mockResolvedValue({ url: "http://homebox", key: "hb_secret" });
+    httpProxy
+      .mockResolvedValueOnce([200, "application/json", Buffer.from(JSON.stringify({ totalItems: 1, totalTags: 3 }))])
+      .mockResolvedValueOnce([200, "application/json", Buffer.from(JSON.stringify({ currency: "EUR" }))]);
+    const res = createMockRes();
+    await homeboxProxyHandler({ query: { group: "g", service: "svc", index: "0" } }, res);
+
+    expect(httpProxy).toHaveBeenCalledTimes(2);
+    expect(httpProxy.mock.calls.map((call) => call[0].toString())).toEqual([
+      "http://homebox/api/v1/groups/statistics",
+      "http://homebox/api/v1/groups",
+    ]);
+    httpProxy.mock.calls.forEach((call) => expect(call[1].headers.Authorization).toBe("Bearer hb_secret"));
+    expect(res.body.labels).toBe(3);
+    expect(res.body.currencyCode).toBe("EUR");
+  });
+
+  it("does not fall back to the form login when the API key is rejected", async () => {
+    getServiceWidget.mockResolvedValue({ url: "http://homebox", key: "hb_bad" });
+    httpProxy.mockResolvedValue([401, "application/json", Buffer.from("{}")]);
+    const res = createMockRes();
+    await homeboxProxyHandler({ query: { group: "g", service: "svc", index: "0" } }, res);
+
+    expect(httpProxy.mock.calls.some((call) => call[0].toString().includes("/users/login"))).toBe(false);
+  });
 });

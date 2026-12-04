@@ -26,6 +26,19 @@ This fork currently includes the following changes on top of upstream `dev`:
 - **[Beszel authentication](https://github.com/WackEarl/openhomepage/compare/dev...feat/beszel-user-auth)** — optional `authCollection` so the Beszel widget can log in as a normal Beszel user, not only as the PocketBase superuser.
 - **[Kopia CSRF handshake](https://github.com/WackEarl/openhomepage/compare/dev...fix/kopia-csrf)** — the Kopia widget obtains a session cookie and CSRF token before calling `/api/v1/sources`, so Basic Auth works when the Kopia server has CSRF checks enabled.
 - **[BookStack widget](https://github.com/WackEarl/openhomepage/compare/dev...feat/bookstack-widget)** — new `bookstack` service widget that shows shelf, book, chapter, and page totals.
+- **Declarative widget engine** — service widgets can be defined in YAML (`config/widgets/<type>.yaml`) instead of code: requests, authentication (none, basic, bearer, header, JSON token login), fields, expressions and formatting. See [Declarative widgets](docs/configs/declarative-widgets.md).
+  - 112 of the 168 built-in widgets also exist as YAML definitions in [`docs/widgets/declarative/`](docs/widgets/declarative/) (67 %). Each one has a parity test (`src/utils/declarative/builtin-parity.test.jsx`) that runs the code widget and the definition against the same fake service and compares the requests and the rendered blocks. Declared deviations are listed in the docs.
+  - A built-in code widget always wins over a definition with the same type, so existing configurations keep using the code widgets.
+- **Updated defaults for newer service versions:**
+  - **Jellyfin** — default widget version is `2` (Jellyfin 12 removed the legacy `/emby/` endpoints). Set `version: 1` for Jellyfin 10.x.
+  - **Tautulli** — the API key is sent in the `X-Api-Key` header instead of the `apikey` query parameter (Tautulli v2.19.0 only accepts the header).
+  - **Homebox** — the `labels` block reads `totalTags` (renamed from `totalLabels` in Homebox v0.23.0, with a fallback), and a static API key (`key`, Homebox >= v0.26.0) can be used instead of username and password.
+  - **Glances** — default API version is `4` for the service widget and the info widget (Glances 4 removed `/api/3`). Set `version: 3` for Glances 3.
+  - **TrueNAS** — default widget version is `2` (WebSocket API; the REST API is deprecated since 25.10 and removed in 27). Set `version: 1` for the legacy REST API.
+- **Audiobookshelf** — requests `/api/libraries?include=stats` (one request instead of one per library) and falls back to the per-library requests for older servers.
+- **UniFi Drive** — optional API key (`key`, sent as `X-API-KEY`) instead of the cookie login.
+- **Homebridge** — `fields: ["status"]` now selects the status block.
+- **Other fixes and features** — Home Assistant widget no longer crashes on non-array data, Open-Meteo night icon for clear sky, `data-*` attributes and CSS classes on groups and services, multiple related links on a service card, proxy timeout for hung requests.
 
 ## Container image
 

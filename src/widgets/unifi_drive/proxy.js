@@ -17,6 +17,11 @@ async function getWidget(req, logger) {
 }
 
 async function resolveRequestContext({ cachedPrefix, widget }) {
+  // API keys are sent as X-API-KEY (as for the UniFi network widget) and need no cookie login or prefix probe.
+  if (widget.key) {
+    return { headers: { "X-API-KEY": widget.key, Accept: "application/json" }, prefix: drivePrefix };
+  }
+
   if (cachedPrefix !== null) {
     return { prefix: cachedPrefix };
   }

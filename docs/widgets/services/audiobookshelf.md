@@ -15,3 +15,5 @@ widget:
   url: http://audiobookshelf.host.or.ip:port
   key: audiobookshelflapikey
 ```
+
+> **Note (openhomepage):** the widget requests `/api/libraries?include=stats`, so the stats of all libraries come with one request. Older Audiobookshelf versions that ignore the parameter still work: the widget then falls back to one stats request per library.

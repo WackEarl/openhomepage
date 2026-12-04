@@ -1,0 +1,26 @@
+schemaVersion: 1
+id: unifi_drive
+# API key option (X-API-KEY). The cookie login with user name and password of the built-in widget is not
+# covered by this definition. Whether UniFi Drive accepts X-API-KEY is based on community reports and
+# has not been verified against a device.
+auth:
+  type: header
+  name: X-API-KEY
+  value: "{key}"
+requests:
+  storage: { path: /proxy/drive/api/v2/storage }
+fields:
+  total: { label: resources.total, value: "sum($.pools, @.capacity)", format: bytes }
+  used: { label: resources.used, value: "sum($.pools, @.usage)", format: bytes }
+  available:
+    label: resources.free
+    value: "if(sum($.pools, @.capacity) - sum($.pools, @.usage) > 0, sum($.pools, @.capacity) - sum($.pools, @.usage), 0)"
+    format: bytes
+  status:
+    label: widget.status
+    value: 'if(count($.pools, @.status == "degraded") > 0, "degraded", $.pools[0].status)'
+    translateRemap: true
+    remap:
+      - { value: fullyOperational, to: unifi_drive.healthy }
+      - { value: noDataProtectionYet, to: unifi_drive.healthy }
+      - { value: degraded, to: unifi_drive.degraded }

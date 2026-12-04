@@ -1,0 +1,14 @@
+schemaVersion: 1
+id: pyload
+# pyLoad-ng (0.5+) with an API key. The cookie login of the old pyLoad is not covered by this definition.
+auth:
+  type: header
+  name: X-API-Key
+  value: "{key}"
+requests:
+  status: { path: /api/status_server }
+fields:
+  speed: { label: pyload.speed, path: $.speed, format: byterate }
+  active: { label: pyload.active, path: $.active, format: number }
+  queue: { label: pyload.queue, path: $.queue, format: number }
+  total: { label: pyload.total, path: $.total, format: number }

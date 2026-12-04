@@ -79,4 +79,18 @@ describe("widgets/unifi_drive/proxy", () => {
     expect(httpProxy.mock.calls[0][0].toString()).toContain("/proxy/drive/api/");
     expect(res.statusCode).toBe(200);
   });
+
+  it("sends an API key as X-API-KEY and skips the prefix probe", async () => {
+    getServiceWidget.mockResolvedValue({ ...widgetConfig, username: undefined, password: undefined, key: "ud-key" });
+    httpProxy.mockResolvedValueOnce([200, "application/json", Buffer.from('{"pools":[]}'), {}]);
+
+    const res = createMockRes();
+    await unifiDriveProxyHandler({ query: { group: "g", service: "s", endpoint: "v2/storage" } }, res);
+
+    expect(httpProxy).toHaveBeenCalledTimes(1);
+    const [url, params] = httpProxy.mock.calls[0];
+    expect(url.toString()).toBe("http://unifi/proxy/drive/api/v2/storage");
+    expect(params.headers["X-API-KEY"]).toBe("ud-key");
+    expect(res.statusCode).toBe(200);
+  });
 });

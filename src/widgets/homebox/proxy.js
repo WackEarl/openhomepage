@@ -37,15 +37,17 @@ async function login(widget, service) {
 async function apiCall(widget, endpoint, service) {
   const key = `${sessionTokenCacheKey}.${service}`;
   const url = new URL(formatApiCall("{url}/api/v1/{endpoint}", { endpoint, ...widget }));
+  // Static API keys (Homebox >= v0.26.0) are sent as "Bearer <key>" and need no login.
+  const useApiKey = Boolean(widget.key);
   const headers = {
     "Content-Type": "application/json",
-    Authorization: `${cache.get(key)}`,
+    Authorization: useApiKey ? `Bearer ${widget.key}` : `${cache.get(key)}`,
   };
   const params = { method: "GET", headers };
 
   let [status, contentType, data, responseHeaders] = await httpProxy(url, params);
 
-  if (status === 401 || status === 403) {
+  if ((status === 401 || status === 403) && !useApiKey) {
     logger.debug("Homebox API rejected the request, attempting to obtain new access token");
     const { token } = await login(widget, service);
     headers.Authorization = `${token}`;
@@ -81,7 +83,7 @@ export default async function homeboxProxyHandler(req, res) {
     return res.status(400).json({ error: "Invalid proxy service type" });
   }
 
-  if (!cache.get(`${sessionTokenCacheKey}.${service}`)) {
+  if (!widget.key && !cache.get(`${sessionTokenCacheKey}.${service}`)) {
     await login(widget, service);
   }
 

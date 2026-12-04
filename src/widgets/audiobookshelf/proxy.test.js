@@ -64,4 +64,34 @@ describe("widgets/audiobookshelf/proxy", () => {
       { id: "l2", name: "B", stats: { total: 2 } },
     ]);
   });
+
+  it("uses the inline stats from /api/libraries?include=stats and sends no per-library requests", async () => {
+    getServiceWidget.mockResolvedValue({ type: "audiobookshelf", url: "http://abs", key: "k" });
+
+    httpProxy.mockResolvedValueOnce([
+      200,
+      "application/json",
+      Buffer.from(
+        JSON.stringify({
+          libraries: [
+            { id: "l1", name: "A", mediaType: "book", stats: { totalItems: 3, totalDuration: 100 } },
+            { id: "l2", name: "B", mediaType: "podcast", stats: { totalItems: 4, totalDuration: 200 } },
+          ],
+        }),
+      ),
+    ]);
+
+    const req = { query: { group: "g", service: "svc", endpoint: "libraries", index: "0" } };
+    const res = createMockRes();
+
+    await audiobookshelfProxyHandler(req, res);
+
+    expect(httpProxy).toHaveBeenCalledTimes(1);
+    expect(httpProxy.mock.calls[0][0].toString()).toBe("http://abs/api/libraries?include=stats");
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual([
+      { id: "l1", name: "A", mediaType: "book", stats: { totalItems: 3, totalDuration: 100 } },
+      { id: "l2", name: "B", mediaType: "podcast", stats: { totalItems: 4, totalDuration: 200 } },
+    ]);
+  });
 });

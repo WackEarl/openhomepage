@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync } from "fs";
 import path from "path";
 
+import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isReply } from "./parity-helpers";
@@ -140,10 +141,13 @@ function serviceFor(type, widgetOptions, fields) {
 }
 
 // Calls the real proxy route like the browser would, for one useWidgetAPI(endpoint, params) call.
-async function callProxy(service, endpoint, params) {
+async function callProxy(service, endpoint, params, routeQuery, method = "GET") {
   const url = new URL(formatProxyUrl(service.widget, endpoint, params), "http://homepage.local");
   const res = createMockRes();
-  await servicesProxy({ method: "GET", query: Object.fromEntries(url.searchParams.entries()), headers: {} }, res);
+  await servicesProxy(
+    { method, query: { ...Object.fromEntries(url.searchParams.entries()), ...(routeQuery ?? {}) }, headers: {} },
+    res,
+  );
   if (res.statusCode >= 400) {
     throw new Error(`code widget request ${endpoint} failed with HTTP ${res.statusCode}: ${JSON.stringify(res.body)}`);
   }
@@ -156,7 +160,22 @@ async function renderCodeWidget(type, widgetOptions, fieldChunks) {
   const { default: Component } = await componentLoaders[`/src/widgets/${type}/component.jsx`]();
   const results = new Map();
 
+  const mounted = [];
   const renderOnce = (service) => {
+    // Some code widgets (stash, unmanic) call the proxy route with fetch instead of useWidgetAPI.
+    globalThis.fetch = async (input, init = {}) => {
+      const url = new URL(String(input), "http://homepage.local");
+      const query = Object.fromEntries(url.searchParams.entries());
+      delete query.endpoint;
+      const result = await callProxy(
+        service,
+        url.searchParams.get("endpoint") ?? undefined,
+        undefined,
+        query,
+        (init.method ?? "GET").toUpperCase(),
+      );
+      return { ok: true, status: 200, json: async () => result.data };
+    };
     const pending = new Map();
     useWidgetAPI.mockImplementation((widget, endpoint, params) => {
       const key = JSON.stringify([endpoint ?? null, params ?? null]);
@@ -169,7 +188,8 @@ async function renderCodeWidget(type, widgetOptions, fieldChunks) {
       settings: { hideErrors: false },
     });
     const blocks = readBlocks(container);
-    unmount();
+    // keep mounted: fetch-based code widgets update their state after the first render
+    mounted.push({ container, unmount });
     return { blocks, pending };
   };
 
@@ -179,12 +199,21 @@ async function renderCodeWidget(type, widgetOptions, fieldChunks) {
   const settle = async (currentService) => {
     for (let pass = 0; pass < 6; pass += 1) {
       const { pending } = renderOnce(currentService);
-      if (pending.size === 0) break;
+      // let fetch-based effects of the code widget finish
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 0);
+        });
+      });
+      if (pending.size === 0 && pass > 0) break;
       for (const [key, { endpoint, params }] of pending) {
         results.set(key, await callProxy(currentService, endpoint, params));
       }
     }
-    return renderOnce(currentService).blocks;
+    const blocks = mounted[mounted.length - 1];
+    const result = readBlocks(blocks.container);
+    mounted.splice(0).forEach((entry) => entry.unmount());
+    return result;
   };
 
   const output = { default: await settle(service) };
@@ -225,8 +254,11 @@ function chunk(list, size) {
   );
 }
 
+const originalFetch = globalThis.fetch;
+
 describe("built-in widgets and their YAML definitions", () => {
   beforeEach(() => {
+    globalThis.fetch = originalFetch;
     vi.clearAllMocks();
     cache.clear();
     clearTokenCache();

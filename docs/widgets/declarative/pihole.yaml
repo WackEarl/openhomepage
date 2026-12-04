@@ -1,0 +1,26 @@
+schemaVersion: 1
+id: pihole
+# Pi-hole v6 (widget option version: 6). The session id from POST /api/auth is sent as X-FTL-SID.
+# The v5 path (/admin/api.php) of the built-in widget is not covered by this definition.
+auth:
+  type: login
+  request:
+    path: /api/auth
+    body: { password: "{key}" }
+  token: $.session.sid
+  header: X-FTL-SID
+  value: "{token}"
+requests:
+  summary: { path: /api/stats/summary }
+fields:
+  queries: { label: pihole.queries, path: $.queries.total, format: number }
+  blocked:
+    label: pihole.blocked
+    value: '$.queries.blocked + "/" + $.queries.total'
+    format: numberPercent
+  blocked_percent:
+    label: pihole.blocked_percent
+    path: $.queries.percent_blocked
+    format: percent
+  gravity: { label: pihole.gravity, path: $.gravity.domains_being_blocked, format: number }
+defaultFields: [queries, blocked, gravity]
