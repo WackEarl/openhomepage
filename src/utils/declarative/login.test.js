@@ -91,6 +91,26 @@ describe("utils/declarative/login", () => {
     expect(key).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it("uses separate cache entries per login host and filled definition headers", () => {
+    const withHost = (host) => ({
+      ...definition,
+      auth: { ...definition.auth, request: { ...definition.auth.request, host } },
+    });
+    expect(tokenCacheKey(withHost("https://a.example"), base, options)).not.toBe(
+      tokenCacheKey(withHost("https://b.example"), base, options),
+    );
+    expect(tokenCacheKey(withHost("https://a.example"), base, options)).not.toBe(
+      tokenCacheKey(definition, base, options),
+    );
+
+    const withHeader = (value) => ({ ...definition, headers: { "X-Login-Key": value } });
+    const credA = { ...options, cred: "secret-a" };
+    const credB = { ...options, cred: "secret-b" };
+    expect(tokenCacheKey(withHeader("{cred}"), base, credA)).not.toBe(tokenCacheKey(withHeader("{cred}"), base, credB));
+    expect(tokenCacheKey(withHeader("{cred}"), base, credA)).not.toBe(tokenCacheKey(definition, base, credA));
+    expect(tokenCacheKey(withHeader("{cred}"), base, credA)).toBe(tokenCacheKey(withHeader("{cred}"), base, credA));
+  });
+
   it("fails on login errors and missing tokens without the response body", async () => {
     const denied = vi.fn(async () => ({ status: 400, json: null }));
     await expect(getToken(definition, base, options, denied)).rejects.toMatchObject({

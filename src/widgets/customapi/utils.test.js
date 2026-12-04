@@ -132,6 +132,15 @@ describe("widgets/customapi/utils", () => {
     expect(getColor({ additionalField: { field, color } }, data)).toBe(expected);
   });
 
+  it("still applies format after a matching remap rule, like on main", () => {
+    // Custom API and mappings without translateRemap: remap, then scale, then format.
+    expect(formatValue(t, { remap: [{ value: 1048576, to: 1048576 }], format: "bytes" }, 1048576)).toBe(
+      "bytes:1048576",
+    );
+    expect(formatValue(t, { remap: [{ any: true, to: "0.5" }], format: "percent" }, 99)).toBe("percent:0.5");
+    expect(formatValue(t, { remap: [{ value: 2, to: 2 }], format: "bytes", scale: 1024 }, 2)).toBe("bytes:2048");
+  });
+
   it("does not format a remapped value and appends a translated suffix", () => {
     const translate = (key, options) => (options?.value !== undefined ? `${key}(${options.value})` : `t(${key})`);
     const remap = [{ value: "none", to: "widget.none" }];

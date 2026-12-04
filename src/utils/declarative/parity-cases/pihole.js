@@ -3,6 +3,20 @@ const summary = {
   gravity: { domains_being_blocked: 98765 },
 };
 
+function normalizePiholePercent(value) {
+  return String(value).replace(/common\.percent\(([^;)]+)(?:; \{[^}]*\})?\)/g, (_, number) => {
+    return `common.percent(${Number(number).toPrecision(3)})`;
+  });
+}
+
+// The definition always renders blocked as numberPercent. The code widget only appends the
+// percentage when blocked_percent is not selected. Compare the blocked count itself; a wrong
+// number still fails. The percentage is compared on the blocked_percent block.
+function normalizePiholeBlocked(value) {
+  const match = /common\.number\((-?\d+(?:\.\d+)?)\)/.exec(String(value));
+  return match ? match[1] : value;
+}
+
 const parityCase = {
   type: "pihole",
   widget: { url: "http://pihole.example", key: "ph-key", version: 6 },
@@ -10,13 +24,13 @@ const parityCase = {
     blocks: {
       "pihole.blocked": {
         reason:
-          "The built-in widget appends the API percentage with toPrecision(3) (3 significant digits), the definition computes the percentage from blocked/total with at most 2 decimals. Rounded display can differ in the last digit.",
-        ignoreValue: true,
+          "The built-in widget appends the API percentage with toPrecision(3) only when blocked_percent is not selected; the definition always shows blocked as numberPercent. The test compares the blocked count. Rounded display of the appended percentage can also differ in the last digit.",
+        normalize: normalizePiholeBlocked,
       },
       "pihole.blocked_percent": {
         reason:
           "The built-in widget applies toPrecision(3) to the percentage, the engine has no toPrecision. Rounded display can differ in the last digit.",
-        ignoreValue: true,
+        normalize: normalizePiholePercent,
       },
     },
   },

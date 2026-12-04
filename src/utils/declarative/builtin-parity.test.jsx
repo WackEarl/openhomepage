@@ -280,6 +280,13 @@ describe("built-in widgets and their YAML definitions", () => {
   it("gives a reason for every declared deviation", () => {
     cases.forEach((entry) => {
       const deviations = entry.deviations;
+      const hasNormalize = Boolean(entry.normalize || (entry.runs ?? []).some((run) => run.normalize));
+      if (hasNormalize) {
+        const documented =
+          typeof deviations?.normalize === "string" ||
+          Object.values(deviations?.blocks ?? {}).some((rule) => typeof rule.reason === "string");
+        expect(documented, `${entry.type}: normalize needs a reason`).toBe(true);
+      }
       if (!deviations) return;
       if (deviations.extraRequests) {
         expect(typeof deviations.extraRequests, `${entry.type}: extraRequests needs a reason`).toBe("string");

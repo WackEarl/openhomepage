@@ -13,9 +13,10 @@ const parityCase = {
   deviations: {
     blocks: {
       "homebox.totalValue": {
-        ignoreValue: true,
         reason:
           "The built-in widget formats totalValue as a currency with the currency code from /api/v1/groups. The engine cannot take a currency from a response, so the definition shows the plain number (with its decimals).",
+        // Drop only the currency options so a wrong number still fails the comparison.
+        normalize: (value) => String(value).replace(/; \{(?=[^}]*"style":"currency")[^}]*\}/, ""),
       },
     },
   },

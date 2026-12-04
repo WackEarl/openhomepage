@@ -96,8 +96,9 @@ export function formatValue(t, mapping, rawValue) {
     return "Now";
   };
 
-  // Format the value using a known type. A remapped value is already the text to show.
-  switch (remapped ? undefined : mapping?.format) {
+  // Format the value using a known type. After a translated remap the value is already the text to show.
+  const skipFormat = remapped && mapping.translateRemap === true;
+  switch (skipFormat ? undefined : mapping?.format) {
     case "number":
       value = t("common.number", { value: parseInt(value, 10) });
       break;

@@ -21,17 +21,20 @@ export function clearTokenCache() {
 }
 
 // One cache entry per widget type, service base url and filled login request. The filled request
-// contains the credentials, so changed credentials get a new entry. Only a hash is kept as key.
+// contains the credentials, so changed credentials get a new entry. Definition headers and a fixed
+// login host are part of the request too. Only a hash is kept as key.
 export function tokenCacheKey(definition, base, options) {
   const { request } = definition.auth;
   const material = JSON.stringify([
     definition.id,
     base?.origin ?? null,
     base?.pathname ?? null,
+    request.host ?? null,
     request.method,
     fillPath(request.path, options),
     Object.entries(request.query ?? {}).map(([key, value]) => [key, fillTemplate(value, options)]),
     request.body === undefined ? null : fillBody(request.body, options),
+    Object.entries(definition.headers ?? {}).map(([name, value]) => [name, fillHeaderValue(value, options)]),
   ]);
   return createHash("sha256").update(material).digest("hex");
 }

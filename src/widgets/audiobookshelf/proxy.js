@@ -51,7 +51,7 @@ export default async function audiobookshelfProxyHandler(req, res) {
     url.searchParams.set("include", "stats");
     const libraryData = await retrieveFromAPI(url, widget.key);
 
-    if (libraryData.libraries.every((l) => l.stats)) {
+    if (libraryData.libraries.every((l) => l.stats?.totalItems !== undefined)) {
       return res.status(200).send(libraryData.libraries);
     }
 
