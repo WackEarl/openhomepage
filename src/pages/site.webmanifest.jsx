@@ -12,8 +12,8 @@ async function getProps({ res }) {
   const pwa = settings.pwa || {};
 
   const manifest = {
-    name: settings.title || "Homepage",
-    short_name: settings.title || "Homepage",
+    name: settings.title || "openhomepage",
+    short_name: settings.title || "openhomepage",
     icons: pwa.icons || [
       {
         src: "/android-chrome-192x192.png?v=2",
