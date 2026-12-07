@@ -1,9 +1,21 @@
-# Feature branches merged into main (and the compatibility branch
-# wackearl/image) for ghcr.io/wackearl/openhomepage and the legacy
-# tag ghcr.io/wackearl/homepage:v2-beszel.
+# Feature branches merged into main after an upstream sync, and kept on
+# the compatibility branch wackearl/image. The published image is
+# ghcr.io/wackearl/openhomepage:latest and
+# ghcr.io/wackearl/openhomepage:v<version>.
 # One branch name per line. Comments start with #.
-# Refresh locally with: .wackearl/refresh-image-branch.sh
-# Then: git push wackearl main wackearl/image dev
+#
+# Normal sync (merges upstream/dev into main, keeps all fork commits):
+#   .wackearl/refresh-image-branch.sh
+# Push when the merge is clean:
+#   PUSH=1 .wackearl/refresh-image-branch.sh
+#   # which pushes dev, main, and wackearl/image to the fork remote
+#
+# Regression tests:
+#   bash .wackearl/tests/refresh-image-branch-test.sh
+#
+# REBUILD=1 is a destructive opt-in: it rebuilds main from upstream/dev
+# and re-applies only the branches listed here, dropping any other
+# fork commit already on main. Do not use it for a routine sync.
 feat/beszel-user-auth
 fix/kopia-csrf
 feat/bookstack-widget

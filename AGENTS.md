@@ -52,3 +52,25 @@ This is a Next.js app managed with `pnpm`. Common checks:
 See the [development documentation](https://gethomepage.dev/widgets/authoring/getting-started/) for setup and the [service widget guidelines](https://gethomepage.dev/widgets/authoring/getting-started/#service-widget-guidelines).
 
 When handing work back or opening a pull request, summarize the changes, the checks you actually ran and their results, and any remaining uncertainty. Clearly state when a check could not be run; do not claim verification that did not happen.
+
+## Upstream sync
+
+The fork's `dev` branch tracks upstream `dev`. `main` carries the fork's changes and is synced by merging upstream `dev` into `main`, which keeps every commit and file already on `main`.
+
+Run from a clean worktree:
+
+    .wackearl/refresh-image-branch.sh
+
+That fetch updates remotes, fast-forwards `dev` to `upstream/dev`, merges `upstream/dev` into `main`, and points `wackearl/image` at the same commit as `main`. If `package.json` conflicts only in a way that is resolved by taking the upstream version (and keeping other non-conflicting fork fields), the script does that automatically. Any other conflict aborts the merge and does not push.
+
+The script does not push by default. To push `dev`, `main`, and `wackearl/image` to the fork remote after a clean sync:
+
+    PUSH=1 .wackearl/refresh-image-branch.sh
+
+`REBUILD=1` is a destructive opt-in that rebuilds `main` from upstream `dev` and re-applies only the branches listed in `.wackearl/image-branches`. It drops fork commits that are not listed and is not the routine sync.
+
+The published image tags are `ghcr.io/wackearl/openhomepage:latest` and `ghcr.io/wackearl/openhomepage:v<version>`.
+
+Script tests (no Node install required):
+
+    bash .wackearl/tests/refresh-image-branch-test.sh

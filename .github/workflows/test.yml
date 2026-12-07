@@ -32,3 +32,11 @@ jobs:
       - run: pnpm -s exec vitest run --coverage --shard ${{ matrix.shard }}/4 --pool forks
       # Codecov upload is omitted in this fork: there is no CODECOV_TOKEN,
       # and fail_ci_if_error caused the otherwise green test shards to fail.
+
+  # Cheap check for the fork sync helper. No Node or pnpm install.
+  sync-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run refresh-image-branch regression tests
+        run: bash .wackearl/tests/refresh-image-branch-test.sh
