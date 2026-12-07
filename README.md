@@ -46,16 +46,10 @@ The image built from this repository is published to GHCR:
 
 ```text
 ghcr.io/wackearl/openhomepage:latest
-ghcr.io/wackearl/openhomepage:v2.8.1
+ghcr.io/wackearl/openhomepage:v<version>
 ```
 
-A compatibility tag is still published for existing Unraid deployments that have not switched the image name:
-
-```text
-ghcr.io/wackearl/homepage:v2-beszel
-```
-
-The fork image is currently published for `linux/amd64` only.
+`latest` tracks `main`. The version tag matches the app version in `package.json` (currently `v2.9.1`). The fork image is currently published for `linux/amd64` only.
 
 <p align="center">
   A modern, <em>fast</em>, secure <em>fully proxied</em>, highly customizable application dashboard with integrations for over 100 services and translations into multiple languages. Easily configured via YAML files or through docker label discovery.
