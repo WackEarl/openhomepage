@@ -419,7 +419,7 @@ describe("utils/proxy/http httpProxy", () => {
     expect(status).toBe(500);
     expect(data.error.message).toBe("bad gzip");
 
-    vi.unmock("node:zlib");
+    vi.doUnmock("node:zlib");
   });
 
   it("applies strict IPv4 agent options when HOMEPAGE_PROXY_DISABLE_IPV6 is true", async () => {
