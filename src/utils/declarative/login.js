@@ -64,11 +64,36 @@ async function fetchToken(definition, base, options, send) {
     // The login response body is not passed on, it may echo credentials.
     throw new LoginError(`Login failed with HTTP ${response.status}`, response.status);
   }
+  if (auth.tokenFrom === "cookie") {
+    const token = cookieFromHeaders(response.headers, auth.cookie);
+    if (token === null) {
+      throw new LoginError(`Login response did not set the cookie "${auth.cookie}"`, 502);
+    }
+    return token;
+  }
   const token = evaluateJsonPath(parseJsonPath(auth.token), response.json);
   if (typeof token !== "string" || token.length === 0) {
     throw new LoginError("Login response did not contain a token", 502);
   }
   return token;
+}
+// Reads one cookie value from the Set-Cookie header(s) of the login response. The value is sent back
+// inside a Cookie header, so values with characters that could add cookies or headers are rejected.
+function cookieFromHeaders(headers, name) {
+  let setCookie = headers?.["set-cookie"];
+  if (headers instanceof Headers) setCookie = headers.getSetCookie?.() ?? headers.get("set-cookie");
+  if (!setCookie) return null;
+  for (const entry of [setCookie].flat()) {
+    if (typeof entry !== "string") continue;
+    const pair = entry.split(";", 1)[0];
+    const separator = pair.indexOf("=");
+    if (separator === -1 || pair.slice(0, separator).trim() !== name) continue;
+    let value = pair.slice(separator + 1).trim();
+    if (value.startsWith('"') && value.endsWith('"') && value.length >= 2) value = value.slice(1, -1);
+    if (value.length === 0 || /[\s;,\u0000-\u001f\u007f]/.test(value)) return null;
+    return value;
+  }
+  return null;
 }
 
 // Returns a cached token or logs in. Concurrent callers share one login request.

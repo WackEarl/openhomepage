@@ -155,6 +155,7 @@ You can also find a list of all available service widgets in the sidebar navigat
 - [Wallos](wallos.md)
 - [Watchtower](watchtower.md)
 - [WGEasy](wgeasy.md)
+- [Wiki-Go](wikigo.md)
 - [WhatsUpDocker](whatsupdocker.md)
 - [xTeVe](xteve.md)
 - [Zabbix](zabbix.md)
