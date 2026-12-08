@@ -59,12 +59,15 @@ const AUTH_KEYS = {
   basic: ["username", "password"],
   bearer: ["token"],
   header: ["name", "value"],
-  login: ["request", "token", "header", "value", "ttl", "retryStatus", "retryIfEmpty"],
+  login: ["request", "token", "tokenFrom", "cookie", "header", "value", "ttl", "retryStatus", "retryIfEmpty"],
 };
 const OPTION_NAME_PATTERN = /^[A-Za-z_]\w*$/;
 const LOGIN_STRING_KEYS = ["header", "value"];
 export const DEFAULT_LOGIN_TTL = 3600;
 export const DEFAULT_RETRY_STATUS = [401, 403];
+// Where the login token comes from: the JSON body (auth.token) or a Set-Cookie header (auth.cookie).
+const TOKEN_SOURCES = ["body", "cookie"];
+const COOKIE_NAME_PATTERN = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
 const REQUEST_KEYS = ["path", "method", "query", "body", "when", "host"];
 const FIELD_KEYS = ["label", "source", "path", "value", "showIf", ...FORMAT_KEYS];
 
@@ -247,6 +250,18 @@ function validateLogin(auth, allowedHosts) {
   if (auth.request === undefined) fail("auth.request is required for login");
   const request = validateRequest(auth.request, "auth.request", "POST", allowedHosts);
   if (request.when !== undefined) fail('auth.request must not have "when"');
+  const tokenFrom = auth.tokenFrom ?? "body";
+  if (!TOKEN_SOURCES.includes(tokenFrom)) fail(`auth.tokenFrom must be one of ${TOKEN_SOURCES.join(", ")}`);
+  let cookie;
+  if (tokenFrom === "cookie") {
+    if (auth.token !== undefined)
+      fail('auth.token is a JSON path of the login response body and cannot be used with tokenFrom "cookie"');
+    checkString(auth.cookie, "auth.cookie");
+    if (!COOKIE_NAME_PATTERN.test(auth.cookie)) fail("auth.cookie is not a valid cookie name");
+    cookie = auth.cookie;
+  } else if (auth.cookie !== undefined) {
+    fail('auth.cookie needs tokenFrom "cookie"');
+  }
   const token = auth.token ?? "$.token";
   try {
     parseJsonPath(token);
@@ -256,9 +271,9 @@ function validateLogin(auth, allowedHosts) {
   LOGIN_STRING_KEYS.forEach((key) => {
     if (auth[key] !== undefined) checkString(auth[key], `auth.${key}`);
   });
-  const header = auth.header ?? "Authorization";
+  const header = auth.header ?? (tokenFrom === "cookie" ? "Cookie" : "Authorization");
   if (!HEADER_NAME_PATTERN.test(header)) fail("auth.header is not a valid header name");
-  const value = auth.value ?? "Bearer {token}";
+  const value = auth.value ?? (tokenFrom === "cookie" ? `${cookie}={token}` : "Bearer {token}");
   if (!templateOptions(value).includes("token")) fail('auth.value must contain "{token}"');
   const ttl = auth.ttl ?? DEFAULT_LOGIN_TTL;
   if (!Number.isInteger(ttl) || ttl < 1) fail("auth.ttl must be a positive number of seconds");
@@ -278,7 +293,18 @@ function validateLogin(auth, allowedHosts) {
     }
     retryIfEmpty = { source: auth.retryIfEmpty.source, path: auth.retryIfEmpty.path };
   }
-  return { type: "login", request, token, header, value, ttl, retryStatus, retryIfEmpty };
+  return {
+    type: "login",
+    request,
+    token,
+    tokenFrom,
+    ...(cookie ? { cookie } : {}),
+    header,
+    value,
+    ttl,
+    retryStatus,
+    retryIfEmpty,
+  };
 }
 
 function validateRequests(requests, allowedHosts) {

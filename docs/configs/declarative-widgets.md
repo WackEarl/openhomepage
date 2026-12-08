@@ -187,6 +187,28 @@ auth:
   **once** and repeats the requests. If that fails too, the error is shown.
 - A failed login shows `Login failed with HTTP <status>`; the login response itself is not passed on.
 
+##### Session cookie instead of a token in the body
+
+Some APIs (for example Wiki-Go) do not return a token in the login response body, but set a session cookie. With
+`tokenFrom: cookie` the token is read from the `Set-Cookie` header of the login response:
+
+```yaml
+auth:
+  type: login
+  request:
+    path: /api/login
+    body: { username: "{username}", password: "{password}" }
+  tokenFrom: cookie # body (default) | cookie
+  cookie: session_token # name of the cookie, required with tokenFrom: cookie
+  # defaults with tokenFrom: cookie: header Cookie, value "<cookie>={token}"
+```
+
+- `auth.token` (a JSON path in the body) cannot be combined with `tokenFrom: cookie`.
+- Cookie values that are empty or contain whitespace, `;`, `,` or control characters are rejected, so a cookie can
+  never add other cookies or headers. A missing cookie shows `Login response did not set the cookie "<name>"`.
+- The shared cookie jar of the proxy may also attach cookies of the same host. An explicitly set `Cookie` header of
+  the definition is kept.
+
 ### Requests
 
 | Key      | Description                                                                                           |
@@ -261,10 +283,11 @@ Formats for values that built-in widgets build themselves:
 
 ## Examples
 
-| File                                                              | Reproduces                                                  | Options                                     |
-| ----------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------- |
-| [`beszel.yaml`](../widgets/declarative/beszel.yaml)               | the built-in Beszel widget, overview (systems, up)          | `url`, `username`, `password`               |
-| [`beszel-system.yaml`](../widgets/declarative/beszel-system.yaml) | the built-in Beszel widget for one system, selected by name | `url`, `username`, `password`, `systemName` |
+| File                                                              | Reproduces                                                                                          | Options                                     |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| [`beszel.yaml`](../widgets/declarative/beszel.yaml)               | the built-in Beszel widget, overview (systems, up)                                                  | `url`, `username`, `password`               |
+| [`beszel-system.yaml`](../widgets/declarative/beszel-system.yaml) | the built-in Beszel widget for one system, selected by name                                         | `url`, `username`, `password`, `systemName` |
+| [`wikigo.yaml`](../widgets/declarative/wikigo.yaml)               | Wiki-Go: number of pages (`GET /api/documents/list`, session cookie login, editor or admin account) | `url`, `username`, `password`               |
 
 While a built-in widget with the same type exists, the built-in one is used. To try an example side by side, rename
 the file and its `id` (for example `beszel-overview.yaml` with `id: beszel-overview`).

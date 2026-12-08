@@ -1,0 +1,27 @@
+# Wiki-Go widget (number of pages). Copy to config/widgets/wikigo.yaml and use the same name as
+# "id" and as the widget "type" in services.yaml.
+#
+# services.yaml options: url, username, password.
+# Wiki-Go has no API keys. It signs in with POST /api/login and returns a session cookie
+# (session_token), which is sent back as a Cookie header. GET /api/documents/list needs an
+# account with the editor or admin role; a viewer account gets HTTP 401.
+schemaVersion: 1
+id: wikigo
+auth:
+  type: login
+  request:
+    path: /api/login
+    body: { username: "{username}", password: "{password}", keepLoggedIn: false }
+  tokenFrom: cookie
+  cookie: session_token
+  # Wiki-Go sessions last 24 hours, keep the cached session well below that.
+  ttl: 3600
+requests:
+  documents: { path: /api/documents/list }
+fields:
+  pages:
+    label: "plugins:wikigo.pages"
+    source: documents
+    # An empty wiki returns "documents": null.
+    value: "coalesce(count($.documents), 0)"
+    format: number
