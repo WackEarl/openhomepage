@@ -69,6 +69,8 @@ The metric field in the configuration determines the type of system monitoring d
 
 ## Chart range
 
+By default charts scale to fit the values shown. Set `chartMin` and / or `chartMax` to keep a fixed scale instead, e.g. `chartMax: 100` for `cpu`. Values are in the metric's base unit, e.g. bits per second for `network`.
+
 Note that min / max are not supported for `memory`, and a `chartMin` above 0 has no effect on `network`, `disk` and `gpu` (because their charts are stacked).
 
 ## Views
