@@ -178,6 +178,10 @@ run_script() {
   env -C "$work" "$@" bash ".wackearl/refresh-image-branch.sh"
 }
 
+remote_sha() {
+  git --git-dir="$1" rev-parse --verify -q "refs/heads/$2" 2>/dev/null || echo "<missing>"
+}
+
 test_sync_preserves_fork_work() {
   echo "=== test_sync_preserves_fork_work ==="
   local tmp work
@@ -187,6 +191,12 @@ test_sync_preserves_fork_work() {
 
   local FORK_ONLY_SHA PRE_MAIN_SHA REMOTE_MAIN_BEFORE UPSTREAM_DEV_SHA
   setup_fixture "$work" 0
+  local fork="$tmp/fork.git"
+  local remote_dev_before remote_image_before sync dev_sync
+  remote_dev_before="$(remote_sha "$fork" dev)"
+  remote_image_before="$(remote_sha "$fork" wackearl/image)"
+  sync="sync/upstream-2.9.1"
+  dev_sync="sync/dev-2.9.1"
 
   # Default must not push.
   if ! run_script "$work" PUSH=0; then
@@ -195,17 +205,17 @@ test_sync_preserves_fork_work() {
     return
   fi
 
-  local main_sha image_sha dev_sha version description
-  main_sha="$(git -C "$work" rev-parse main)"
-  image_sha="$(git -C "$work" rev-parse wackearl/image)"
-  dev_sha="$(git -C "$work" rev-parse dev)"
+  local sync_sha version description
+  sync_sha="$(git -C "$work" rev-parse "$sync")"
   version="$(json_field "$work/package.json" version)"
   description="$(json_field "$work/package.json" description)"
 
-  if git -C "$work" merge-base --is-ancestor "$FORK_ONLY_SHA" main; then
-    pass "fork-only commit is still an ancestor of main"
+  assert_eq "$sync" "$(git -C "$work" rev-parse --abbrev-ref HEAD)" "work happens on the sync branch"
+  assert_eq "$PRE_MAIN_SHA" "$(git -C "$work" rev-parse main)" "local main is not touched"
+  if git -C "$work" merge-base --is-ancestor "$FORK_ONLY_SHA" "$sync"; then
+    pass "fork-only commit is an ancestor of the sync branch"
   else
-    fail "fork-only commit $FORK_ONLY_SHA is not an ancestor of main $(git -C "$work" rev-parse --short main)"
+    fail "fork-only commit $FORK_ONLY_SHA is not an ancestor of $sync"
   fi
 
   assert_ok "fork-only file src/fork-only.txt survived" test -f "$work/src/fork-only.txt"
@@ -221,25 +231,79 @@ test_sync_preserves_fork_work() {
   assert_eq "upstream-2" "$(cat "$work/src-app.txt")" "shared file took the upstream update"
   assert_eq "2.9.1" "$version" "package.json version is the upstream version"
   assert_eq "fork" "$description" "fork-only package.json field survived"
-  assert_eq "$main_sha" "$image_sha" "wackearl/image points at the same commit as main"
-  assert_eq "$UPSTREAM_DEV_SHA" "$dev_sha" "dev fast-forwarded to upstream/dev"
-  assert_eq "$REMOTE_MAIN_BEFORE" "$(git --git-dir="$tmp/fork.git" rev-parse refs/heads/main)" \
-    "PUSH=0 did not update the fork remote main"
+  assert_eq "$UPSTREAM_DEV_SHA" "$(git -C "$work" rev-parse "$dev_sync")" \
+    "$dev_sync points at upstream/dev"
+  assert_eq "$REMOTE_MAIN_BEFORE" "$(remote_sha "$fork" main)" "PUSH=0 did not update the fork remote main"
+  assert_eq "<missing>" "$(remote_sha "$fork" "$sync")" "PUSH=0 did not push the sync branch"
 
-  # A later PUSH=1 should publish the synced branches.
+  # PUSH=1 publishes ONLY the sync branches.
   if ! run_script "$work" PUSH=1; then
-    fail "PUSH=1 re-run of an already-synced tree exited non-zero"
+    fail "PUSH=1 exited non-zero"
   else
-    assert_eq "$(git -C "$work" rev-parse main)" \
-      "$(git --git-dir="$tmp/fork.git" rev-parse refs/heads/main)" \
-      "PUSH=1 updates fork remote main"
-    assert_eq "$(git -C "$work" rev-parse dev)" \
-      "$(git --git-dir="$tmp/fork.git" rev-parse refs/heads/dev)" \
-      "PUSH=1 updates fork remote dev"
-    assert_eq "$(git -C "$work" rev-parse wackearl/image)" \
-      "$(git --git-dir="$tmp/fork.git" rev-parse refs/heads/wackearl/image)" \
-      "PUSH=1 updates fork remote wackearl/image"
+    # The merge commit is rebuilt by each run (timestamps may differ), so
+    # compare with the local branch of this run.
+    sync_sha="$(git -C "$work" rev-parse "$sync")"
+    assert_eq "$sync_sha" "$(remote_sha "$fork" "$sync")" "PUSH=1 pushes $sync"
+    assert_eq "$UPSTREAM_DEV_SHA" "$(remote_sha "$fork" "$dev_sync")" "PUSH=1 pushes $dev_sync"
+    assert_eq "$REMOTE_MAIN_BEFORE" "$(remote_sha "$fork" main)" "PUSH=1 never pushes main"
+    assert_eq "$remote_dev_before" "$(remote_sha "$fork" dev)" "PUSH=1 never pushes dev"
+    assert_eq "$remote_image_before" "$(remote_sha "$fork" wackearl/image)" "PUSH=1 never pushes wackearl/image"
   fi
+
+  # Re-running with the sync branch already on the fork is a clean no-op push.
+  if ! run_script "$work" PUSH=1; then
+    fail "PUSH=1 re-run exited non-zero"
+  else
+    assert_eq "$sync_sha" "$(remote_sha "$fork" "$sync")" "re-run keeps the pushed sync branch unchanged"
+    assert_eq "$REMOTE_MAIN_BEFORE" "$(remote_sha "$fork" main)" "re-run never pushes main"
+  fi
+}
+
+test_nothing_to_sync() {
+  echo "=== test_nothing_to_sync ==="
+  local tmp work
+  tmp="$(mktemp -d)"
+  work="$tmp/work"
+  trap 'rm -rf "$tmp"' RETURN
+
+  local FORK_ONLY_SHA PRE_MAIN_SHA REMOTE_MAIN_BEFORE UPSTREAM_DEV_SHA
+  setup_fixture "$work" 0
+  # Fork main already contains upstream/dev.
+  git -C "$work" fetch -q origin
+  git -C "$work" checkout -q main
+  git -C "$work" merge -q --no-edit -X ours origin/dev
+  git -C "$work" push -q wackearl main
+
+  if ! run_script "$work" PUSH=1 >"$tmp/out" 2>&1; then
+    fail "nothing-to-sync run exited non-zero"
+    cat "$tmp/out" >&2
+    return
+  fi
+  assert_eq "<missing>" "$(remote_sha "$tmp/fork.git" sync/upstream-2.9.1)" "no sync branch is pushed when there is nothing to sync"
+  if git -C "$work" show-ref --verify --quiet refs/heads/sync/upstream-2.9.1; then
+    fail "empty local sync branch was left behind"
+  else
+    pass "empty local sync branch was removed"
+  fi
+}
+
+test_protected_branch_refused() {
+  echo "=== test_protected_branch_refused ==="
+  local tmp work b
+  tmp="$(mktemp -d)"
+  work="$tmp/work"
+  trap 'rm -rf "$tmp"' RETURN
+
+  local FORK_ONLY_SHA PRE_MAIN_SHA REMOTE_MAIN_BEFORE UPSTREAM_DEV_SHA
+  setup_fixture "$work" 0
+  for b in main dev wackearl/image; do
+    if run_script "$work" PUSH=1 SYNC_BRANCH="$b" >/dev/null 2>&1; then
+      fail "script accepted protected branch $b as sync branch"
+    else
+      pass "script refuses protected branch $b as sync branch"
+    fi
+  done
+  assert_eq "$REMOTE_MAIN_BEFORE" "$(remote_sha "$tmp/fork.git" main)" "remote main untouched after refusals"
 }
 
 test_other_conflict_aborts_without_push() {
@@ -251,6 +315,8 @@ test_other_conflict_aborts_without_push() {
 
   local FORK_ONLY_SHA PRE_MAIN_SHA REMOTE_MAIN_BEFORE UPSTREAM_DEV_SHA
   setup_fixture "$work" 1
+  local fork="$tmp/fork.git" remote_image_before
+  remote_image_before="$(remote_sha "$fork" wackearl/image)"
 
   set +e
   run_script "$work" PUSH=1 >"$tmp/script.out" 2>"$tmp/script.err"
@@ -265,10 +331,12 @@ test_other_conflict_aborts_without_push() {
 
   assert_eq "$PRE_MAIN_SHA" "$(git -C "$work" rev-parse main)" \
     "main stays at the pre-merge commit after a conflict"
-  assert_eq "$REMOTE_MAIN_BEFORE" "$(git --git-dir="$tmp/fork.git" rev-parse refs/heads/main)" \
+  assert_eq "$REMOTE_MAIN_BEFORE" "$(remote_sha "$fork" main)" \
     "conflict path does not push main even with PUSH=1"
-  assert_eq "$REMOTE_MAIN_BEFORE" "$(git --git-dir="$tmp/fork.git" rev-parse refs/heads/wackearl/image)" \
+  assert_eq "$remote_image_before" "$(remote_sha "$fork" wackearl/image)" \
     "conflict path does not push wackearl/image even with PUSH=1"
+  assert_eq "<missing>" "$(remote_sha "$fork" sync/upstream-2.9.1)" \
+    "conflict path does not push the sync branch"
   if git -C "$work" rev-parse -q --verify MERGE_HEAD >/dev/null; then
     fail "merge was left in progress after a conflict"
   else
@@ -284,6 +352,8 @@ test_other_conflict_aborts_without_push() {
 }
 
 test_sync_preserves_fork_work
+test_nothing_to_sync
+test_protected_branch_refused
 if grep -q resolve_package_json_version_conflict "$SCRIPT_UNDER_TEST"; then
   test_other_conflict_aborts_without_push
 else

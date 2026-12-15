@@ -1,22 +1,28 @@
 #!/usr/bin/env bash
-# Sync the fork with upstream dev.
+# Sync the fork with upstream dev. Pull-request only: this script never pushes
+# main, dev, or wackearl/image. Everything goes through sync branches and PRs.
 #
 # Default flow:
 #   1. Fetch upstream and the fork remote
-#   2. Fast-forward the fork's `dev` branch to upstream/dev
-#   3. Merge upstream/dev into `main`, keeping all fork commits and files
+#   2. Fast-forward the local `dev` mirror to upstream/dev (local only)
+#   3. Create sync/upstream-<version> from the fork's main and merge upstream/dev
+#      into it, keeping all fork commits and files
 #   4. If package.json conflicts only on the version field, take the upstream version
 #   5. On any other conflict, abort the merge and exit (nothing is pushed)
 #   6. Merge any still-unmerged branches listed in .wackearl/image-branches
-#   7. Point wackearl/image at the same commit as main
+#   7. With PUSH=1, push ONLY the sync branches (sync/upstream-<version> for a PR
+#      into main, sync/dev-<version> for a PR into dev when dev is behind).
+#      Never force. Merging the PRs is a separate, explicitly approved step.
 #
 # Environment:
 #   UPSTREAM_REMOTE, FORK_REMOTE, BASE_REF, IMAGE_BRANCH, LEGACY_IMAGE_BRANCH,
 #   LIST_FILE  — override remotes, branch names, and the feature-branch list
-#   PUSH=1     — push dev, main, and wackearl/image to the fork remote
-#   REBUILD=1  — destructive opt-in: rebuild main from upstream/dev, restore
-#                the fork-only files listed below, and merge image-branches.
-#                Fork commits that are not listed are dropped.
+#   SYNC_BRANCH, DEV_SYNC_BRANCH — override the sync branch names
+#   PUSH=1     — push the sync branches to the fork remote (never main/dev/image)
+#   OPEN_PR=1  — with PUSH=1, also open PRs via gh when gh is installed
+#   REBUILD=1  — destructive opt-in: rebuild the sync branch from upstream/dev,
+#                restore the fork-only files listed below, and merge
+#                image-branches. Fork commits that are not listed are dropped.
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
@@ -30,6 +36,7 @@ LEGACY_IMAGE_BRANCH="${LEGACY_IMAGE_BRANCH:-wackearl/image}"
 LIST_FILE="${LIST_FILE:-.wackearl/image-branches}"
 PUSH="${PUSH:-0}"
 REBUILD="${REBUILD:-0}"
+OPEN_PR="${OPEN_PR:-0}"
 
 PRESERVE_PATHS=(
   .wackearl
@@ -48,6 +55,24 @@ fi
 
 git fetch "$UPSTREAM_REMOTE" "$BASE_REF"
 git fetch "$FORK_REMOTE"
+
+UPSTREAM_VERSION="$(git show "$UPSTREAM_REMOTE/$BASE_REF:package.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
+SYNC_BRANCH="${SYNC_BRANCH:-sync/upstream-$UPSTREAM_VERSION}"
+DEV_SYNC_BRANCH="${DEV_SYNC_BRANCH:-sync/dev-$UPSTREAM_VERSION}"
+
+# Hard rule: main, dev and the image branches are only changed through PRs.
+is_protected_branch() {
+  case "$1" in
+    main|dev|"$BASE_REF"|"$IMAGE_BRANCH"|"$LEGACY_IMAGE_BRANCH"|wackearl/image) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+for b in "$SYNC_BRANCH" "$DEV_SYNC_BRANCH"; do
+  if is_protected_branch "$b"; then
+    echo "Refusing to use protected branch '$b' as a sync branch. Use a sync/* branch and open a PR." >&2
+    exit 1
+  fi
+done
 
 die_merge_conflict() {
   echo "$*" >&2
@@ -200,25 +225,6 @@ with open("package.json", "w", encoding="utf-8") as fh:
 PY
 }
 
-ensure_local_branch() {
-  local branch="$1"
-  local from_ref="${2:-}"
-  if git show-ref --verify --quiet "refs/heads/$branch"; then
-    git checkout "$branch"
-    if [[ -n "$from_ref" ]] && git show-ref --verify --quiet "refs/remotes/$from_ref"; then
-      if ! git merge --ff-only "$from_ref"; then
-        echo "Local $branch has diverged from $from_ref. Clean that up first." >&2
-        exit 1
-      fi
-    fi
-  elif [[ -n "$from_ref" ]] && git show-ref --verify --quiet "refs/remotes/$from_ref"; then
-    git checkout -B "$branch" "$from_ref"
-  else
-    echo "Cannot find branch $branch locally or on the expected remote." >&2
-    exit 1
-  fi
-}
-
 merge_listed_branches() {
   if [[ ! -f "$LIST_FILE" ]]; then
     echo "Missing $LIST_FILE" >&2
@@ -231,10 +237,10 @@ merge_listed_branches() {
     branch="$(echo "$branch" | tr -d '[:space:]')"
     [[ -z "$branch" ]] && continue
     ref=""
-    if git show-ref --verify --quiet "refs/heads/$branch"; then
-      ref="$branch"
-    elif git show-ref --verify --quiet "refs/remotes/$FORK_REMOTE/$branch"; then
+    if git show-ref --verify --quiet "refs/remotes/$FORK_REMOTE/$branch"; then
       ref="$FORK_REMOTE/$branch"
+    elif git show-ref --verify --quiet "refs/heads/$branch"; then
+      ref="$branch"
     else
       echo "Cannot find branch $branch locally or on $FORK_REMOTE" >&2
       exit 1
@@ -244,12 +250,6 @@ merge_listed_branches() {
       die_merge_conflict "Conflict while merging $ref into $IMAGE_BRANCH."
     fi
   done < "$LIST_FILE"
-}
-
-point_legacy_image_branch() {
-  if [[ -n "$LEGACY_IMAGE_BRANCH" && "$LEGACY_IMAGE_BRANCH" != "$IMAGE_BRANCH" ]]; then
-    git branch -f "$LEGACY_IMAGE_BRANCH" "$IMAGE_BRANCH"
-  fi
 }
 
 # Keep a clean upstream mirror on the fork's dev branch.
@@ -264,7 +264,7 @@ else
 fi
 
 if [[ "$REBUILD" == "1" ]]; then
-  echo "REBUILD=1: rebuilding $IMAGE_BRANCH from $UPSTREAM_REMOTE/$BASE_REF (unlisted fork commits will be dropped)." >&2
+  echo "REBUILD=1: rebuilding $SYNC_BRANCH from $UPSTREAM_REMOTE/$BASE_REF (unlisted fork commits will be dropped)." >&2
 
   TMP="$(mktemp -d)"
   cleanup() { rm -rf "$TMP"; }
@@ -290,10 +290,10 @@ if [[ "$REBUILD" == "1" ]]; then
   }
 
   SOURCE_REF=""
-  if git show-ref --verify --quiet "refs/heads/$IMAGE_BRANCH"; then
-    SOURCE_REF="$IMAGE_BRANCH"
-  elif git show-ref --verify --quiet "refs/remotes/$FORK_REMOTE/$IMAGE_BRANCH"; then
+  if git show-ref --verify --quiet "refs/remotes/$FORK_REMOTE/$IMAGE_BRANCH"; then
     SOURCE_REF="$FORK_REMOTE/$IMAGE_BRANCH"
+  elif git show-ref --verify --quiet "refs/heads/$IMAGE_BRANCH"; then
+    SOURCE_REF="$IMAGE_BRANCH"
   elif git show-ref --verify --quiet "refs/heads/$LEGACY_IMAGE_BRANCH"; then
     SOURCE_REF="$LEGACY_IMAGE_BRANCH"
   fi
@@ -303,7 +303,7 @@ if [[ "$REBUILD" == "1" ]]; then
     copy_preserved "$SOURCE_REF" "$TMP"
   fi
 
-  git checkout -B "$IMAGE_BRANCH" "$UPSTREAM_REMOTE/$BASE_REF"
+  git checkout -B "$SYNC_BRANCH" "$UPSTREAM_REMOTE/$BASE_REF"
 
   for path in "${PRESERVE_PATHS[@]}"; do
     if [[ -e "$TMP/$path" ]]; then
@@ -321,7 +321,17 @@ if [[ "$REBUILD" == "1" ]]; then
 
   merge_listed_branches
 else
-  ensure_local_branch "$IMAGE_BRANCH" "$FORK_REMOTE/$IMAGE_BRANCH"
+  # Work on a sync branch, never on main itself. Continue an already pushed
+  # sync branch so a re-run stays a fast-forward; otherwise start at fork main.
+  if git show-ref --verify --quiet "refs/remotes/$FORK_REMOTE/$SYNC_BRANCH"; then
+    SYNC_START="$FORK_REMOTE/$SYNC_BRANCH"
+  elif git show-ref --verify --quiet "refs/remotes/$FORK_REMOTE/$IMAGE_BRANCH"; then
+    SYNC_START="$FORK_REMOTE/$IMAGE_BRANCH"
+  else
+    echo "Cannot find $FORK_REMOTE/$IMAGE_BRANCH to base the sync branch on." >&2
+    exit 1
+  fi
+  git checkout -B "$SYNC_BRANCH" "$SYNC_START"
 
   if ! git merge --no-edit "$UPSTREAM_REMOTE/$BASE_REF"; then
     if ! resolve_package_json_version_conflict; then
@@ -335,17 +345,54 @@ else
   merge_listed_branches
 fi
 
-point_legacy_image_branch
+# wackearl/image is intentionally not touched: it only changes through a PR
+# (main -> wackearl/image) after the main PR is merged and approved.
 
-echo "Image branch $IMAGE_BRANCH now includes:"
+echo "Sync branch $SYNC_BRANCH now includes:"
 sed -n 's/^[[:space:]]*//; /^$/d; /^#/d; p' "$LIST_FILE"
 
+# Nothing new compared to fork main: no branch, no PR.
+if git diff --quiet "$FORK_REMOTE/$IMAGE_BRANCH" "$SYNC_BRANCH" \
+  && git merge-base --is-ancestor "$UPSTREAM_REMOTE/$BASE_REF" "$FORK_REMOTE/$IMAGE_BRANCH"; then
+  echo "Fork $IMAGE_BRANCH already contains $UPSTREAM_REMOTE/$BASE_REF. Nothing to sync."
+  git checkout "$BASE_REF"
+  git branch -D "$SYNC_BRANCH"
+  exit 0
+fi
+
+# dev mirror PR: only when the fork's dev is behind upstream/dev.
+DEV_PR_NEEDED=0
+if git show-ref --verify --quiet "refs/remotes/$FORK_REMOTE/$BASE_REF"; then
+  if [[ "$(git rev-parse "$FORK_REMOTE/$BASE_REF")" != "$(git rev-parse "$UPSTREAM_REMOTE/$BASE_REF")" ]]; then
+    if git merge-base --is-ancestor "$FORK_REMOTE/$BASE_REF" "$UPSTREAM_REMOTE/$BASE_REF"; then
+      DEV_PR_NEEDED=1
+      git branch -f "$DEV_SYNC_BRANCH" "$UPSTREAM_REMOTE/$BASE_REF"
+    else
+      echo "Fork $BASE_REF is not an ancestor of $UPSTREAM_REMOTE/$BASE_REF. $BASE_REF must stay a clean upstream mirror." >&2
+      exit 1
+    fi
+  fi
+fi
+
 if [[ "$PUSH" == "1" ]]; then
-  git push -u "$FORK_REMOTE" "$BASE_REF"
-  git push -u "$FORK_REMOTE" "$IMAGE_BRANCH"
-  if [[ -n "$LEGACY_IMAGE_BRANCH" && "$LEGACY_IMAGE_BRANCH" != "$IMAGE_BRANCH" ]]; then
-    git push -u "$FORK_REMOTE" "$LEGACY_IMAGE_BRANCH"
+  # Plain pushes of sync/* branches only. No force, never main/dev/image.
+  git push -u "$FORK_REMOTE" "$SYNC_BRANCH"
+  if [[ "$DEV_PR_NEEDED" == "1" ]]; then
+    git push -u "$FORK_REMOTE" "$DEV_SYNC_BRANCH"
+  fi
+  if [[ "$OPEN_PR" == "1" ]] && command -v gh >/dev/null 2>&1; then
+    FORK_SLUG="$(git remote get-url "$FORK_REMOTE" | sed -E 's#^(https://github.com/|git@github.com:)##; s#\.git$##')"
+    gh pr create --repo "$FORK_SLUG" --base "$IMAGE_BRANCH" --head "$SYNC_BRANCH" \
+      --title "Sync upstream $UPSTREAM_VERSION" \
+      --body "Merge $UPSTREAM_REMOTE/$BASE_REF ($UPSTREAM_VERSION) into $IMAGE_BRANCH. Do not merge without explicit approval." || true
+    if [[ "$DEV_PR_NEEDED" == "1" ]]; then
+      gh pr create --repo "$FORK_SLUG" --base "$BASE_REF" --head "$DEV_SYNC_BRANCH" \
+        --title "Sync dev mirror to upstream $UPSTREAM_VERSION" \
+        --body "Fast-forward the clean upstream mirror $BASE_REF to $UPSTREAM_REMOTE/$BASE_REF. Do not merge without explicit approval." || true
+    fi
+  else
+    echo "Pushed. Open a PR: $SYNC_BRANCH -> $IMAGE_BRANCH$([[ "$DEV_PR_NEEDED" == "1" ]] && echo ", $DEV_SYNC_BRANCH -> $BASE_REF"). Do not merge without explicit approval."
   fi
 else
-  echo "Push skipped (set PUSH=1 to push $BASE_REF, $IMAGE_BRANCH, and $LEGACY_IMAGE_BRANCH to $FORK_REMOTE)."
+  echo "Push skipped (set PUSH=1 to push $SYNC_BRANCH$([[ "$DEV_PR_NEEDED" == "1" ]] && echo " and $DEV_SYNC_BRANCH") to $FORK_REMOTE; main, dev and wackearl/image are never pushed)."
 fi
