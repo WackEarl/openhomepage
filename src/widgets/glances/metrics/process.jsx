@@ -23,11 +23,11 @@ export default function Component({ service }) {
   const { t } = useTranslation();
   const { widget } = service;
   const { chart, refreshInterval = defaultInterval, version = 4 } = widget;
-  const apiVersion = parseVersionForUrl(version, 4);
+  const widgetVersion = parseVersionForUrl(version, 4);
 
-  const memoryInfoKey = apiVersion === 3 ? 0 : "rss";
+  const memoryInfoKey = widgetVersion === 3 ? 0 : "rss";
 
-  const { data, error } = useWidgetAPI(service.widget, `${apiVersion}/processlist`, {
+  const { data, error } = useWidgetAPI(service.widget, `${widgetVersion}/processlist`, {
     refreshInterval: Math.max(defaultInterval, refreshInterval),
   });
 

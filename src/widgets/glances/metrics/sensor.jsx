@@ -19,7 +19,7 @@ export default function Component({ service }) {
   const { t } = useTranslation();
   const { widget } = service;
   const { chart, refreshInterval = defaultInterval, pointsLimit = defaultPointsLimit, version = 4 } = widget;
-  const apiVersion = parseVersionForUrl(version, 4);
+  const widgetVersion = parseVersionForUrl(version, 4);
   const [, sensorName] = widget.metric.split(":");
 
   const [dataPoints, addDataPoint] = useDataPoints(pointsLimit, { value: null });
@@ -36,7 +36,7 @@ export default function Component({ service }) {
 
   const { data, error } = useWidgetAPI(
     service.widget,
-    `${apiVersion}/sensors`,
+    `${widgetVersion}/sensors`,
     {
       refreshInterval: Math.max(defaultInterval, refreshInterval),
     },
