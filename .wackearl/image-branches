@@ -4,11 +4,14 @@
 # ghcr.io/wackearl/openhomepage:v<version>.
 # One branch name per line. Comments start with #.
 #
-# Normal sync (merges upstream/dev into main, keeps all fork commits):
+# Pull requests only: main, dev and wackearl/image are never pushed directly.
+# Normal sync (creates sync/upstream-<version> from fork main, merges upstream/dev,
+# keeps all fork commits, merges the branches listed here):
 #   .wackearl/refresh-image-branch.sh
-# Push when the merge is clean:
-#   PUSH=1 .wackearl/refresh-image-branch.sh
-#   # which pushes dev, main, and wackearl/image to the fork remote
+# Push the sync branch(es) when the merge is clean, then open the PR:
+#   PUSH=1 .wackearl/refresh-image-branch.sh       # add OPEN_PR=1 to let gh open the PRs
+#   # pushes only sync/upstream-<version> (PR into main) and, if dev is behind,
+#   # sync/dev-<version> (PR into dev). Merging needs explicit approval.
 #
 # Regression tests:
 #   bash .wackearl/tests/refresh-image-branch-test.sh
