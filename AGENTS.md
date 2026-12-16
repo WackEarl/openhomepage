@@ -55,19 +55,23 @@ When handing work back or opening a pull request, summarize the changes, the che
 
 ## Upstream sync
 
-The fork's `dev` branch tracks upstream `dev`. `main` carries the fork's changes and is synced by merging upstream `dev` into `main`, which keeps every commit and file already on `main`.
+The fork's `dev` branch is a clean mirror of upstream `dev`. `main` carries the fork's changes. Neither `main`, `dev` nor `wackearl/image` is ever pushed to directly: they only change through reviewed pull requests, and the sync script never pushes to them.
 
 Run from a clean worktree:
 
     .wackearl/refresh-image-branch.sh
 
-That fetch updates remotes, fast-forwards `dev` to `upstream/dev`, merges `upstream/dev` into `main`, and points `wackearl/image` at the same commit as `main`. If `package.json` conflicts only in a way that is resolved by taking the upstream version (and keeping other non-conflicting fork fields), the script does that automatically. Any other conflict aborts the merge and does not push.
+The script fetches upstream and the fork remote (pruning deleted remote branches), fast-forwards the local `dev` mirror to `upstream/dev`, creates `sync/upstream-<version>` from the fork's `main`, merges `upstream/dev` into it (keeping every commit and file already on `main`), and merges any still-unmerged branches listed in `.wackearl/image-branches`. If `package.json` conflicts only in a way that is resolved by taking the upstream version (and keeping other non-conflicting fork fields), the script does that automatically. Any other conflict aborts the merge and does not push. If the fork's `dev` is behind `upstream/dev`, it also prepares `sync/dev-<version>` (a fast-forward of the mirror); this is independent of whether `main` needs a sync PR.
 
-The script does not push by default. To push `dev`, `main`, and `wackearl/image` to the fork remote after a clean sync:
+The script does not push by default. To push the sync branches to the fork remote after a clean sync:
 
     PUSH=1 .wackearl/refresh-image-branch.sh
 
-`REBUILD=1` is a destructive opt-in that rebuilds `main` from upstream `dev` and re-applies only the branches listed in `.wackearl/image-branches`. It drops fork commits that are not listed and is not the routine sync.
+`PUSH=1` pushes only `sync/*` branches, with a plain (never forced) push, and then you open pull requests: `sync/upstream-<version>` into `main`, and `sync/dev-<version>` into `dev` if it was pushed. Do not merge them without explicit approval. The script refuses any branch name from `SYNC_BRANCH` / `DEV_SYNC_BRANCH` that is not `sync/*` (and valid as a git ref name), and refuses a `FORK_REMOTE` that points at the upstream repository.
+
+`wackearl/image` is no longer updated by the script. After the `main` PR is merged, update it with a separate `main` -> `wackearl/image` PR if the image workflows should build from it (`.github/workflows/docker-publish-fork.yml` still triggers on both `main` and `wackearl/image`).
+
+`REBUILD=1` is a destructive opt-in that rebuilds the sync branch from upstream `dev` and re-applies only the branches listed in `.wackearl/image-branches`. It drops fork commits that are not listed and is not the routine sync. The result is still only a `sync/*` branch for a PR; pushing it over an already published sync branch is rejected as a non-fast-forward.
 
 The published image tags are `ghcr.io/wackearl/openhomepage:latest` and `ghcr.io/wackearl/openhomepage:v<version>`.
 

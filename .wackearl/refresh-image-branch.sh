@@ -11,13 +11,21 @@
 #   5. On any other conflict, abort the merge and exit (nothing is pushed)
 #   6. Merge any still-unmerged branches listed in .wackearl/image-branches
 #   7. With PUSH=1, push ONLY the sync branches (sync/upstream-<version> for a PR
-#      into main, sync/dev-<version> for a PR into dev when dev is behind).
+#      into main when main lacks upstream/dev, sync/dev-<version> for a PR into
+#      dev when the fork's dev is behind upstream/dev; either, both, or neither).
 #      Never force. Merging the PRs is a separate, explicitly approved step.
+#
+# Push safety (enforced for every branch that can be pushed, including values
+# from the environment): the name must match ^sync/[A-Za-z0-9._/-]+$ and be a
+# valid ref name, so '+', ':', spaces, '..', refs/heads/..., main, dev, release,
+# wackearl/image and similar are refused before anything is changed. The push
+# uses a fully qualified refspec without '+' and never --force. FORK_REMOTE must
+# not point at the upstream repository.
 #
 # Environment:
 #   UPSTREAM_REMOTE, FORK_REMOTE, BASE_REF, IMAGE_BRANCH, LEGACY_IMAGE_BRANCH,
 #   LIST_FILE  — override remotes, branch names, and the feature-branch list
-#   SYNC_BRANCH, DEV_SYNC_BRANCH — override the sync branch names
+#   SYNC_BRANCH, DEV_SYNC_BRANCH — override the sync branch names (must be sync/*)
 #   PUSH=1     — push the sync branches to the fork remote (never main/dev/image)
 #   OPEN_PR=1  — with PUSH=1, also open PRs via gh when gh is installed
 #   REBUILD=1  — destructive opt-in: rebuild the sync branch from upstream/dev,
@@ -48,31 +56,91 @@ PRESERVE_PATHS=(
   .github/workflows/test.yml
 )
 
+# Make ssh/https/.git variants of the same repository URL compare equal.
+normalize_url() {
+  printf '%s\n' "$1" | tr '[:upper:]' '[:lower:]' \
+    | sed -E 's#/+$##; s#\.git$##; s#^(ssh|https?|git)://##; s#^[^@/]+@##; s#:#/#'
+}
+
+# The fork remote must never be (or point at) the upstream repository.
+check_fork_remote() {
+  local r
+  for r in "$UPSTREAM_REMOTE" "$FORK_REMOTE"; do
+    if ! git remote get-url "$r" >/dev/null 2>&1; then
+      echo "Refusing to run: remote '$r' does not exist." >&2
+      exit 1
+    fi
+  done
+  if [[ "$FORK_REMOTE" == "$UPSTREAM_REMOTE" ]]; then
+    echo "Refusing to run: FORK_REMOTE and UPSTREAM_REMOTE are both '$FORK_REMOTE'." >&2
+    exit 1
+  fi
+  local fork_url up_url nf
+  while IFS= read -r fork_url; do
+    nf="$(normalize_url "$fork_url")"
+    if [[ "$nf" == "github.com/gethomepage/homepage" ]]; then
+      echo "Refusing to run: FORK_REMOTE '$FORK_REMOTE' points at the upstream repository." >&2
+      exit 1
+    fi
+    while IFS= read -r up_url; do
+      if [[ "$nf" == "$(normalize_url "$up_url")" ]]; then
+        echo "Refusing to run: FORK_REMOTE '$FORK_REMOTE' points at the same repository as UPSTREAM_REMOTE '$UPSTREAM_REMOTE'." >&2
+        exit 1
+      fi
+    done < <(git remote get-url --all "$UPSTREAM_REMOTE"; git remote get-url --push --all "$UPSTREAM_REMOTE")
+  done < <(git remote get-url --all "$FORK_REMOTE"; git remote get-url --push --all "$FORK_REMOTE")
+}
+
+check_fork_remote
+
 if [[ -n "$(git status --porcelain)" ]]; then
   echo "Working tree is dirty. Commit or stash changes first." >&2
   exit 1
 fi
 
 git fetch "$UPSTREAM_REMOTE" "$BASE_REF"
-git fetch "$FORK_REMOTE"
+# --prune drops remote-tracking refs of sync branches deleted after their PR merged,
+# so a later run starts from the fork's main instead of a stale sync branch.
+git fetch --prune "$FORK_REMOTE"
 
 UPSTREAM_VERSION="$(git show "$UPSTREAM_REMOTE/$BASE_REF:package.json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
+if [[ -z "$UPSTREAM_VERSION" ]]; then
+  echo "Refusing to run: could not read the version from $UPSTREAM_REMOTE/$BASE_REF:package.json." >&2
+  exit 1
+fi
 SYNC_BRANCH="${SYNC_BRANCH:-sync/upstream-$UPSTREAM_VERSION}"
 DEV_SYNC_BRANCH="${DEV_SYNC_BRANCH:-sync/dev-$UPSTREAM_VERSION}"
 
-# Hard rule: main, dev and the image branches are only changed through PRs.
-is_protected_branch() {
-  case "$1" in
-    main|dev|"$BASE_REF"|"$IMAGE_BRANCH"|"$LEGACY_IMAGE_BRANCH"|wackearl/image) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-for b in "$SYNC_BRANCH" "$DEV_SYNC_BRANCH"; do
-  if is_protected_branch "$b"; then
-    echo "Refusing to use protected branch '$b' as a sync branch. Use a sync/* branch and open a PR." >&2
+# Hard rule: only sync/* branches are ever created or pushed. main, dev and the
+# image branches change only through PRs. Positive allowlist (not a deny-list), so
+# '+main', 'feature/x', 'release', 'Main', 'wackearl/Image', 'refs/heads/main' and
+# the like cannot slip through via SYNC_BRANCH / DEV_SYNC_BRANCH.
+validate_sync_branch() {
+  local name="$1" var="$2" other
+  local LC_ALL=C
+  local re='^sync/[A-Za-z0-9._/-]+$'
+  if [[ ! "$name" =~ $re ]] || ! git check-ref-format "refs/heads/$name"; then
+    echo "Refusing $var='$name': only sync/* branches made of [A-Za-z0-9._/-] and valid as a git ref name may be created or pushed. Use a sync/* branch and open a PR." >&2
     exit 1
   fi
-done
+  for other in "$IMAGE_BRANCH" "$BASE_REF" "$LEGACY_IMAGE_BRANCH"; do
+    if [[ "$name" == "$other" ]]; then
+      echo "Refusing $var='$name': it is the same as a protected branch ($other). Use a sync/* branch and open a PR." >&2
+      exit 1
+    fi
+  done
+}
+validate_sync_branch "$SYNC_BRANCH" SYNC_BRANCH
+validate_sync_branch "$DEV_SYNC_BRANCH" DEV_SYNC_BRANCH
+if [[ "$SYNC_BRANCH" == "$DEV_SYNC_BRANCH" ]]; then
+  echo "Refusing: SYNC_BRANCH and DEV_SYNC_BRANCH are both '$SYNC_BRANCH'." >&2
+  exit 1
+fi
+
+push_branch() {
+  # Fully qualified refspec without '+': a plain, fast-forward-only push. Never --force.
+  git push -u "$FORK_REMOTE" "refs/heads/$1:refs/heads/$1"
+}
 
 die_merge_conflict() {
   echo "$*" >&2
@@ -348,25 +416,26 @@ fi
 # wackearl/image is intentionally not touched: it only changes through a PR
 # (main -> wackearl/image) after the main PR is merged and approved.
 
-echo "Sync branch $SYNC_BRANCH now includes:"
-sed -n 's/^[[:space:]]*//; /^$/d; /^#/d; p' "$LIST_FILE"
-
-# Nothing new compared to fork main: no branch, no PR.
+# Which PRs are needed?
+# 1. Into main: only when the sync branch differs from fork main or fork main
+#    does not contain upstream/dev yet.
+MAIN_PR_NEEDED=1
 if git diff --quiet "$FORK_REMOTE/$IMAGE_BRANCH" "$SYNC_BRANCH" \
   && git merge-base --is-ancestor "$UPSTREAM_REMOTE/$BASE_REF" "$FORK_REMOTE/$IMAGE_BRANCH"; then
-  echo "Fork $IMAGE_BRANCH already contains $UPSTREAM_REMOTE/$BASE_REF. Nothing to sync."
+  MAIN_PR_NEEDED=0
+  echo "Fork $IMAGE_BRANCH already contains $UPSTREAM_REMOTE/$BASE_REF. No PR into $IMAGE_BRANCH needed."
   git checkout "$BASE_REF"
   git branch -D "$SYNC_BRANCH"
-  exit 0
 fi
 
-# dev mirror PR: only when the fork's dev is behind upstream/dev.
+# 2. Into dev: only when the fork's dev is behind upstream/dev. This is
+#    independent of main: main can be current while the dev mirror lags.
 DEV_PR_NEEDED=0
 if git show-ref --verify --quiet "refs/remotes/$FORK_REMOTE/$BASE_REF"; then
   if [[ "$(git rev-parse "$FORK_REMOTE/$BASE_REF")" != "$(git rev-parse "$UPSTREAM_REMOTE/$BASE_REF")" ]]; then
     if git merge-base --is-ancestor "$FORK_REMOTE/$BASE_REF" "$UPSTREAM_REMOTE/$BASE_REF"; then
       DEV_PR_NEEDED=1
-      git branch -f "$DEV_SYNC_BRANCH" "$UPSTREAM_REMOTE/$BASE_REF"
+      git branch -f --no-track "$DEV_SYNC_BRANCH" "$UPSTREAM_REMOTE/$BASE_REF"
     else
       echo "Fork $BASE_REF is not an ancestor of $UPSTREAM_REMOTE/$BASE_REF. $BASE_REF must stay a clean upstream mirror." >&2
       exit 1
@@ -374,25 +443,47 @@ if git show-ref --verify --quiet "refs/remotes/$FORK_REMOTE/$BASE_REF"; then
   fi
 fi
 
+if [[ "$MAIN_PR_NEEDED" == "0" && "$DEV_PR_NEEDED" == "0" ]]; then
+  echo "Nothing to sync: fork $IMAGE_BRANCH and $BASE_REF are up to date with $UPSTREAM_REMOTE/$BASE_REF."
+  exit 0
+fi
+
+if [[ "$MAIN_PR_NEEDED" == "1" ]]; then
+  echo "Sync branch $SYNC_BRANCH now includes:"
+  sed -n 's/^[[:space:]]*//; /^$/d; /^#/d; p' "$LIST_FILE"
+fi
+
+PLANNED=""
+if [[ "$MAIN_PR_NEEDED" == "1" ]]; then
+  PLANNED="$SYNC_BRANCH -> $IMAGE_BRANCH"
+fi
+if [[ "$DEV_PR_NEEDED" == "1" ]]; then
+  PLANNED="${PLANNED:+$PLANNED, }$DEV_SYNC_BRANCH -> $BASE_REF"
+fi
+
 if [[ "$PUSH" == "1" ]]; then
   # Plain pushes of sync/* branches only. No force, never main/dev/image.
-  git push -u "$FORK_REMOTE" "$SYNC_BRANCH"
+  if [[ "$MAIN_PR_NEEDED" == "1" ]]; then
+    push_branch "$SYNC_BRANCH"
+  fi
   if [[ "$DEV_PR_NEEDED" == "1" ]]; then
-    git push -u "$FORK_REMOTE" "$DEV_SYNC_BRANCH"
+    push_branch "$DEV_SYNC_BRANCH"
   fi
   if [[ "$OPEN_PR" == "1" ]] && command -v gh >/dev/null 2>&1; then
     FORK_SLUG="$(git remote get-url "$FORK_REMOTE" | sed -E 's#^(https://github.com/|git@github.com:)##; s#\.git$##')"
-    gh pr create --repo "$FORK_SLUG" --base "$IMAGE_BRANCH" --head "$SYNC_BRANCH" \
-      --title "Sync upstream $UPSTREAM_VERSION" \
-      --body "Merge $UPSTREAM_REMOTE/$BASE_REF ($UPSTREAM_VERSION) into $IMAGE_BRANCH. Do not merge without explicit approval." || true
+    if [[ "$MAIN_PR_NEEDED" == "1" ]]; then
+      gh pr create --repo "$FORK_SLUG" --base "$IMAGE_BRANCH" --head "$SYNC_BRANCH" \
+        --title "Sync upstream $UPSTREAM_VERSION" \
+        --body "Merge $UPSTREAM_REMOTE/$BASE_REF ($UPSTREAM_VERSION) into $IMAGE_BRANCH. Do not merge without explicit approval." || true
+    fi
     if [[ "$DEV_PR_NEEDED" == "1" ]]; then
       gh pr create --repo "$FORK_SLUG" --base "$BASE_REF" --head "$DEV_SYNC_BRANCH" \
         --title "Sync dev mirror to upstream $UPSTREAM_VERSION" \
         --body "Fast-forward the clean upstream mirror $BASE_REF to $UPSTREAM_REMOTE/$BASE_REF. Do not merge without explicit approval." || true
     fi
   else
-    echo "Pushed. Open a PR: $SYNC_BRANCH -> $IMAGE_BRANCH$([[ "$DEV_PR_NEEDED" == "1" ]] && echo ", $DEV_SYNC_BRANCH -> $BASE_REF"). Do not merge without explicit approval."
+    echo "Pushed. Open a PR: $PLANNED. Do not merge without explicit approval."
   fi
 else
-  echo "Push skipped (set PUSH=1 to push $SYNC_BRANCH$([[ "$DEV_PR_NEEDED" == "1" ]] && echo " and $DEV_SYNC_BRANCH") to $FORK_REMOTE; main, dev and wackearl/image are never pushed)."
+  echo "Push skipped (set PUSH=1 to push to $FORK_REMOTE: $PLANNED; main, dev and wackearl/image are never pushed)."
 fi
