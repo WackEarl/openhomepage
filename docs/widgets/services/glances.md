@@ -17,7 +17,7 @@ widget:
   url: http://glances.host.or.ip:port
   username: user # optional if auth enabled in Glances
   password: pass # optional if auth enabled in Glances
-  version: 4 # optional, defaults to 4 (Glances 4); set to 3 if you still run Glances 3
+  version: 4 # optional, defaults to 4; use 5 for Glances 5 or 3 if you still run Glances 3
   metric: cpu
   diskUnits: bytes # optional, bytes (default) or bbytes. Only applies to disk
   refreshInterval: 5000 # optional - in milliseconds, defaults to 1000 or more, depending on the metric
