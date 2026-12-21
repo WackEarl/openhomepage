@@ -1,7 +1,7 @@
 schemaVersion: 1
 id: sabnzbd
 requests:
-  queue: { path: /api/, query: { apikey: "{key}", output: json, mode: queue } }
+  queue: { path: /api, query: { apikey: "{key}", output: json, mode: queue } }
 fields:
   rate:
     label: sabnzbd.rate
